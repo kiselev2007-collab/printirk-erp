@@ -62,7 +62,9 @@ test('quick specification: choose banner stock and print quality beside the text
  const items=JSON.parse(c.run('JSON.stringify(detected)'));
  assert.deepEqual(items.map(x=>[x.type,x.qty]),[['film',1],['banner',2]]);
  assert.deepEqual([items[1].productId,items[1].grommetCount],['banner_290',4]);
- assert.ok(c.addAll()[1].price>0);
+ const item=c.addAll()[1];
+ assert.equal(item.name,'Баннер 300 гр/м²');
+ assert.ok(item.price>0);
 });
 
 test('quick specification: fill from the active line and keep explicit postprocessing',async()=>{
