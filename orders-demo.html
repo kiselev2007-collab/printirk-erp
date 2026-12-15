@@ -4,45 +4,44 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Текущие заказы · PRINTIRK</title>
-  <link rel="stylesheet" href="orders-demo.css">
-  <script src="orders-demo.js" defer></script>
+  <link rel="stylesheet" href="orders-demo.css?v=irk2">
+  <script src="orders-model.js?v=irk2" defer></script>
+  <script src="orders-demo.js?v=irk2" defer></script>
 </head>
 <body>
   <header class="top">
-    <a href="./" class="brand"><span class="brand-mark">P</span>PRINTIRK</a>
-    <nav aria-label="Разделы">
-      <button type="button" data-view="orders" aria-current="page">Текущие заказы</button>
-      <button type="button" data-view="production">Очередь цеха</button>
+    <a href="./" class="brand"><span class="logo" aria-hidden="true"></span>PRINTIRK</a>
+    <strong class="office">Иркутск</strong>
+    <nav aria-label="Роль сотрудника">
+      <button id="managers">Менеджер</button><button id="workers">Изготовитель</button>
     </nav>
-    <span class="demo-mark">Тестовый режим</span>
+    <label class="person"><span id="avatar"></span><select id="person" aria-label="Сотрудник"></select></label>
   </header>
-
   <main>
     <div class="heading">
-      <div><h1 id="pageTitle">Текущие заказы</h1><p id="pageCaption">Демонстрационные данные сохраняются в этом браузере.</p></div>
-      <button class="primary" id="newOrder" type="button">+ Новый заказ</button>
+      <div><h1 id="pageTitle">Мои заказы</h1><p id="pageCaption">Тестовый режим · Данные только в этом браузере</p></div>
+      <button class="primary" id="newOrder">＋ Новый заказ</button>
     </div>
-    <p id="feedback" class="feedback" role="status" hidden></p>
-    <div class="workspace" id="ordersView">
-      <section class="panel order-list" aria-labelledby="listTitle">
-        <div class="panel-head"><h2 id="listTitle">Заказы</h2><span id="orderCount" class="muted"></span></div>
-        <div class="filters">
-          <label class="full">Поиск<input type="search" id="search" placeholder="По номеру, клиенту или позиции"></label>
-          <label>Офис<select id="officeFilter"><option value="">Все офисы</option></select></label>
-          <label>Статус<select id="statusFilter"><option value="">Все статусы</option><option>Новый</option><option>В работе</option><option>Готов</option><option>Выдан</option></select></label>
-        </div>
-        <div class="list-items" id="orderList"></div>
-      </section>
-      <section class="panel order-card" id="orderCard" aria-label="Карточка заказа"></section>
-    </div>
-    <section class="panel queue" id="productionView" aria-label="Очередь цеха" hidden>
-      <div class="panel-head">
-        <h2>Задания</h2>
-        <label class="queue-filter">Производственный участок<select id="routeFilter"><option value="">Все участки</option></select></label>
+    <section class="sheet">
+      <div class="toolbar">
+        <nav aria-label="Список">
+          <button id="current">Текущие <span></span></button>
+          <button id="archive">Архив <span></span></button>
+        </nav>
+        <input type="search" id="search" aria-label="Поиск">
+        <select id="statusFilter" aria-label="Статус"></select>
       </div>
-      <div id="productionList"></div>
+      <div class="scroll"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>
+      <div id="summary"></div>
     </section>
+    <p id="feedback" class="feedback" role="status" hidden></p>
   </main>
+
+  <dialog id="details" aria-labelledby="detailTitle">
+    <div class="dialog-head"><h2 id="detailTitle"></h2><button class="icon-button" data-close="details" aria-label="Закрыть карточку">×</button></div>
+    <div class="order-card" id="orderCard"></div>
+    <p id="cardFeedback" role="status" hidden></p>
+  </dialog>
 
   <dialog id="editor">
     <form id="editorForm">
