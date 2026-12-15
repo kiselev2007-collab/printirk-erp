@@ -34,6 +34,32 @@ const print='Пленка 720 дпи, ламинация глянец. Резк�
 const works='930*955мм 12шт, 1420*955мм 6 шт  Демонтаж старой пленки и монтаж новой пленки';
 const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-7,`${actual} != ${expected}`);
 
+test('row 59: A6 color printing on tracing paper uses 13 A4 sheets and the digital tariff',async()=>{
+ const c=await calculator();
+ const [detected]=await c.recognize('печать А6 4+0 калька - 50шт');
+ assert.deepEqual([detected.type,detected.format,detected.color,detected.paperKey,detected.qty],['poly','A6','4+0','Калька A4',50]);
+ const [item]=c.addAll();
+ assert.equal(item.price,13*(25+33));
+ assert.ok(item.details.includes('A4: 4 шт./лист'));
+ assert.ok(item.details.includes('печатных листов: 13'));
+ assert.deepEqual(c.alerts,[]);
+});
+
+test('tracing paper: weight is distinct from quantity and custom layouts fit physical A4',async()=>{
+ const c=await calculator();
+ const [quantity]=await c.recognize('Печать А6 4+0 на кальке 150 шт.');
+ assert.deepEqual([quantity.paperKey,quantity.qty],['Калька A4',150]);
+ const [heavy]=await c.recognize('Печать А6 4+0 на кальке А4 200 г 50 шт.');
+ assert.deepEqual([heavy.paperKey,heavy.qty],['Калька A4 200',50]);
+ const [medium]=await c.recognize('Печать А6 4+0 на кальке 150 г 50 шт.');
+ assert.deepEqual([medium.paperKey,medium.qty],['Калька A4 150',50]);
+ const [custom]=await c.recognize('Печать 110х150 мм 4+0 на кальке 50 шт.');
+ assert.deepEqual([custom.paperKey,custom.qty],['Калька A4',50]);
+ const [item]=c.addAll();
+ assert.ok(item.details.includes('A4: 2 шт./лист'));
+ assert.ok(item.details.includes('печатных листов: 25'));
+});
+
 test('row 46: A5 folded certificates print on A4, score once and suggest editable 300 gsm',async()=>{
  const c=await calculator(),[x]=await c.recognize('Сертификаты 50шт - формат А5 в согнутом варианте - софт тач - плотные');
  assert.equal(x.type,'poly');assert.equal(x.finishedFormat,'A5');assert.equal(x.format,'A4');
