@@ -1,11 +1,10 @@
 'use strict';
 
-const offices = ['Иркутск', 'Ангарск', 'Шелехов', 'Усолье'];
-const routes = ['Широкоформатка · Иркутск', 'Широкоформатка · Ангарск', 'Цифровая печать · Иркутск', 'Наружная реклама · Иркутск'];
-const phases = ['Передано', 'Принято', 'Готово'];
-const documentStates = ['Не оформлены', 'Подготовлены', 'Закрыты'];
-const storageKey = 'printirk.orders-demo.v1';
-const currency = new Intl.NumberFormat('ru-RU', {style:'currency', currency:'RUB', maximumFractionDigits:2});
+const {dateIn, totalOf, paidInFull, ready, mine, assigned, nextNumber, missing, closeOrder, complete, advance, elapsed} = IrkutskOrders;
+const managers = ['Анна К.', 'Иван М.'];
+const routes = ['Алексей · Infinity', 'Олег · Infinity', 'Мария · Цифровая печать', 'Сергей · Phaeton', 'Денис · Наружная реклама'];
+const storageKey = 'printirk.orders-demo.irk.v2';
+const currency = new Intl.NumberFormat('ru-RU', {style:'currency', currency:'RUB', minimumFractionDigits:0, maximumFractionDigits:2});
 const dateFormat = new Intl.DateTimeFormat('ru-RU', {day:'numeric', month:'short', year:'numeric'});
 const get = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char =>
@@ -14,75 +13,86 @@ const uid = () => window.crypto.randomUUID();
 const money = cents => currency.format(cents / 100);
 const displayDate = value => value ? dateFormat.format(new Date(value.slice(0, 10) + 'T12:00:00')) : '—';
 
-function dateIn(days) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
-}
 
+const stamp = value => new Date(value).toLocaleString('ru-RU',{timeZone:'Asia/Irkutsk', dateStyle:'short', timeStyle:'medium'});
+const numberOf = order => esc(order.number);
 function fixture() {
-  const banner = {id:'p-41a', name:'Баннер 440 г · 3 × 2 м', quantity:1, amount:435000,
-    spec:'Баннер 440 г, 240 dpi, 3000 × 2000 мм, 1 шт., люверсы через 300 мм'};
-  const cards = {id:'p-41b', name:'Визитки 90 × 50 мм', quantity:100, amount:182000,
-    spec:'Визитки 90 × 50 мм, 300 г, 4+4, 100 шт.'};
-  const plate = {id:'p-42a', name:'Табличка из ПВХ', quantity:2, amount:320000,
-    spec:'Табличка ПВХ 3 мм, УФ-печать, 300 × 400 мм, 2 шт.', job:{
-      id:'ЗД-1042-01', route:routes[3], phase:'Принято', spec:'Табличка ПВХ 3 мм, УФ-печать, 300 × 400 мм, 2 шт.', mockup:''
-    }};
-  const posters = {id:'p-43a', name:'Постеры А2', quantity:8, amount:376000, spec:'Постер А2, 1440 dpi, 8 шт., резка в край',
-    job:{id:'ЗД-1043-01', route:routes[1], phase:'Готово', spec:'Постер А2, 1440 dpi, 8 шт., резка в край', mockup:''}};
-  return [
-    {id:'demo-1041', number:1041, client:'Демо-клиент А', office:offices[0], manager:'Менеджер 1',
-      created:dateIn(-1), due:dateIn(2), paid:300000, documents:'Не оформлены', delivery:'Самовывоз',
-      notes:'Две позиции для проверки раздельной отправки.', positions:[banner, cards]},
-    {id:'demo-1042', number:1042, client:'Демо-клиент Б', office:offices[0], manager:'Менеджер 2',
-      created:dateIn(-2), due:dateIn(1), paid:320000, documents:'Подготовлены', delivery:'Доставка', notes:'', positions:[plate]},
-    {id:'demo-1043', number:1043, client:'Демо-клиент В', office:offices[1], manager:'Менеджер 3',
-      created:dateIn(-3), due:dateIn(0), paid:376000, documents:'Закрыты', delivery:'Самовывоз', notes:'', positions:[posters]},
-    {id:'demo-1044', number:1044, client:'Демо-клиент Г', office:offices[2], manager:'Менеджер 4',
-      created:dateIn(0), due:dateIn(4), paid:0, documents:'Не оформлены', delivery:'Самовывоз', notes:'', positions:[]},
-    {id:'demo-1045', number:1045, client:'Демо-клиент Д', office:offices[3], manager:'Менеджер 5',
-      created:dateIn(0), due:dateIn(5), paid:0, documents:'Не оформлены', delivery:'Доставка', notes:'', positions:[]}
-  ];
+  const list = [];
+  const now = Date.now();
+  function item(name,quantity,amount,spec,worker,done=false) {
+    const p = {id:uid(), name, quantity, amount:amount*100, spec};
+    if (worker != null) {
+      p.job = {id:uid(), worker:routes[worker], spec, phase:'Передано'};
+      if (done) {
+        advance(p.job,p.job.worker,'Передано',now-3750000);
+        advance(p.job,p.job.worker,'Делаю',now-2100000);
+      }
+    }
+    return p;
+  }
+  function add(manager,client,days,paid,signed,...positions) {
+    const created = dateIn(0);
+    const order = {id:uid(), number:nextNumber(list,created), manager:managers[manager], office:'Иркутск',
+      client, created, due:dateIn(days), paid:paid*100, signed, delivery:'Самовывоз', positions};
+    list.push(order);
+    return order;
+  }
+  add(0,'Студия «Маяк»',0,1500,false,item('Баннер с люверсами',1,4200,'Баннер 300 г, 3 × 2 м, 360 dpi, люверсы через 30 см',0));
+  add(0,'Кофейня «Утро»',0,900,false,item('Визитки',500,3400,'90 × 50 мм, 300 г, 4+4, матовая ламинация',2,true));
+  add(0,'Бюро «Север»',1,5200,true,item('Таблички ПВХ',4,5200,'ПВХ 3 мм, 300 × 400 мм, УФ-печать, отверстия по углам',4,true));
+  add(0,'Фестиваль «Волна»',1,0,false,item('Баннер',2,6500,'440 г, 3 × 1 м, 240 dpi, проклейка'),item('Флаеры А6',1000,3800,'130 г, 4+0, резка'));
+  add(0,'Мастерская «Лён»',2,3600,false,item('Постеры А2',8,3600,'Матовая бумага, 1440 dpi, резка в край',3));
+  add(0,'Клуб «Вектор»',3,0,false,item('Стойка Roll-up',1,4900,'850 × 2000 мм, полотно с установкой'));
+  add(1,'Кафе «Лес»',1,1600,true,item('Баннер на фасад',1,1600,'2 × 1 м, 440 г, люверсы через 50 см',0));
+  add(1,'Школа танцев',2,3000,false,item('Пресс-волл',1,5100,'3 × 2 м, 440 г, карманы сверху и снизу',1));
+  complete(add(0,'Арт-пространство',0,2100,true,item('Баннер',1,2100,'440 г, 2 × 2 м, обрезать в размер',0,true)),now-600000);
+  return list;
 }
 
+let localOnly = false;
 function readSaved() {
+  if (localOnly) return null;
   try {
-    const parsed = JSON.parse(localStorage.getItem(storageKey));
-    if (Array.isArray(parsed) && parsed.every(order => order && Array.isArray(order.positions))) return parsed;
-  } catch { /* use a fresh demo if storage is unavailable */ }
-  return null;
-}
-
-let orders = readSaved() ?? fixture();
-let selectedId = orders[0]?.id;
-let view = 'orders';
-let editing = null;
-let calculatorRequest = null;
-
-function persist() {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(orders));
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (Array.isArray(data) && data.every(o => o && Array.isArray(o.positions))) return data;
+    throw new Error();
   } catch {
-    get('pageCaption').textContent = 'Данные доступны до закрытия страницы. Хранилище браузера недоступно.';
+    localOnly = true;
+    get('pageCaption').textContent = 'Хранилище недоступно. Изменения сохранятся только до перезагрузки.';
+    return null;
   }
 }
 
-const numberOf = order => 'ДЕМО-' + order.number;
-const totalOf = order => order.positions.reduce((sum, position) => sum + position.amount, 0);
-const findOrder = id => orders.find(order => order.id === id);
-const selected = () => findOrder(selectedId);
-const findPosition = (order, id) => order?.positions.find(position => position.id === id);
-
-function orderState(order) {
-  if (order.issued) return 'Выдан';
-  if (order.positions.length && order.positions.every(position => position.job?.phase === 'Готово')) return 'Готов';
-  return order.positions.some(position => position.job) ? 'В работе' : 'Новый';
+let orders = readSaved();
+let selectedId, editing, calculatorRequest, worker, person, archive;
+function persist() {
+  if (localOnly) return;
+  try { localStorage.setItem(storageKey, JSON.stringify(orders)); }
+  catch {
+    localOnly = true;
+    get('pageCaption').textContent = 'Хранилище недоступно. Изменения сохранятся только до перезагрузки.';
+  }
+}
+function change(fn) {
+  const run = () => { orders = readSaved() ?? orders; fn(); };
+  if (navigator.locks) return navigator.locks.request(storageKey,run);
+  run();
 }
 
+const findOrder = id => mine(orders,person).find(o => o.id === id);
+const selected = () => findOrder(selectedId);
+const findPosition = (order, id) => order?.positions.find(p => p.id === id);
+function orderState(order) {
+  if (order.completedAt) return 'Выполнен';
+  if (ready(order)) return 'Готов';
+  if (order.positions.some(p => p.job && p.job.phase !== 'Передано')) return 'В работе';
+  return order.positions.some(p => p.job) ? 'В очереди' : 'Новый';
+}
 function paymentState(order) {
   if (!order.paid) return 'Без оплаты';
-  return order.paid >= totalOf(order) ? 'Оплачен' : 'Частично оплачен';
+  return paidInFull(order) ? 'Оплачен' : 'Частично оплачен';
 }
 
 const pill = state => '<span class="pill" data-state="' + esc(state) + '">' + esc(state) + '</span>';
@@ -106,46 +116,103 @@ function testLink(raw) {
   return '';
 }
 
+
 function notify(text) {
-  get('feedback').textContent = text;
-  get('feedback').hidden = !text;
+  for (const id of ['feedback','cardFeedback']) {
+    get(id).textContent = text;
+    get(id).hidden = !text;
+  }
 }
 
-function setView(next) {
-  view = next;
-  get('ordersView').hidden = next !== 'orders';
-  get('productionView').hidden = next !== 'production';
-  get('newOrder').hidden = next !== 'orders';
-  get('pageTitle').textContent = next === 'orders' ? 'Текущие заказы' : 'Очередь цеха';
-  for (const button of document.querySelectorAll('[data-view]')) {
-    if (button.dataset.view === next) button.setAttribute('aria-current', 'page');
-    else button.removeAttribute('aria-current');
-  }
+function navigate(isWorker, index, past=false) {
+  location.hash = (isWorker ? 'worker' : 'manager') + '/' + index + (past ? '/archive' : '');
+}
+function choose() {
+  const [,role,idx,past] = location.hash.match(/^#(worker|manager)\/(\d+)(\/archive)?$/) || [];
+  worker = role === 'worker';
+  const people = worker ? routes : managers;
+  person = people[Number(idx)] || people[0];
+  archive = !!past;
+  document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  get('orderCard').replaceChildren();
+  selectedId = null;
+  get('person').innerHTML = options(people, person);
+  get('avatar').textContent = person[0];
+  get('managers').setAttribute('aria-pressed', !worker);
+  get('workers').setAttribute('aria-pressed', worker);
+  get('newOrder').hidden = worker || archive;
+  get('pageTitle').textContent = worker ? 'Мои задания' : 'Мои заказы';
+  get('search').value = '';
+  get('search').placeholder = worker ? 'Номер, позиция или ТЗ' : 'Номер, клиент или позиция';
+  get('statusFilter').hidden = archive;
+  get('statusFilter').innerHTML = '<option value="">Все статусы</option>' +
+    options(worker ? ['Передано','Делаю'] : ['Новый','В очереди','В работе','Готов','Выполнен','Не оплачено полностью','Нет подписи']);
+  notify('');
   render();
 }
+function due(o) {
+  const today = dateIn(0);
+  const date = archive ? displayDate(o.due) : o.due === today ? 'Сегодня' : o.due === dateIn(1) ? 'Завтра' : displayDate(o.due);
+  return o.due < today && !archive && !o.completedAt ? '<span class="warning">'+date+'</span>' : date;
+}
+function reason(o) {
+  return missing(o).map(s => s === 'Остаток к оплате' ? 'Доплата '+money(totalOf(o)-o.paid) : s).join(' · ');
+}
+function check(o) {
+  return '<input type="checkbox" aria-label="Документы подписаны '+numberOf(o)+'" data-sign="'+esc(o.id)+'" '+
+    (o.signed?'checked ':'')+(o.archivedAt?'disabled':'')+'>';
+}
+function finish(o) {
+  return ready(o) && !o.completedAt ? action('Выполнен','complete',o.id,'go') : action('Открыть ›','open',o.id,'link');
+}
+function managerRow({order:o}) {
+  const pos = o.positions;
+  return '<tr data-id="'+esc(o.id)+'"><td>'+action(o.number,'open',o.id,'link')+'</td><td class="wrap"><strong>'+esc(o.client)+'</strong></td>'+
+    '<td class="wrap">'+(pos.map(p=>esc(p.name)).join('<br>') || 'Без позиций')+'</td><td>'+(pos.map(p=>esc(p.quantity)+' шт.').join('<br>') || '—')+'</td>'+
+    '<td>'+due(o)+'</td><td><strong>'+money(totalOf(o))+'</strong></td><td>'+pill(paymentState(o))+
+    (o.paid && !paidInFull(o)?'<small>Внесено '+money(o.paid)+'</small>':'')+'</td><td class="control">'+check(o)+'</td><td>'+
+    pill(orderState(o))+(o.completedAt && !o.archivedAt?'<small class="warning">'+reason(o)+'</small>':'')+'</td>'+
+    (archive?'<td>'+stamp(o.archivedAt)+'</td>':'')+'<td class="control">'+finish(o)+'</td></tr>';
+}
+function workerRow({order:o,position:p}) {
+  const j = p.job, url = testLink(j.mockup);
+  return '<tr><td><strong>'+numberOf(o)+'</strong><small>'+esc(o.manager)+'</small></td><td class="wrap"><strong>'+esc(p.name)+
+    '</strong></td><td class="wrap spec">'+esc(j.spec)+'</td><td>'+esc(p.quantity)+' шт.</td><td>'+due(o)+'</td><td>'+
+    (url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Макет ↗</a>':'—')+'</td><td>'+
+    (j.phase==='Делаю'?'<strong data-start="'+Number(j.startedAt)+'">'+elapsed(j)+'</strong>':elapsed(j))+'</td>'+
+    (archive?'<td>'+stamp(j.startedAt)+'</td><td>'+stamp(j.finishedAt)+'</td>':'<td class="control">'+
+      (j.phase==='Делаю'?action('Готов','stop',j.id,'go'):action('Делаю','start',j.id,'primary'))+'</td>')+'</tr>';
+}
 
-function filteredOrders() {
-  const query = get('search').value.trim().toLocaleLowerCase('ru');
-  const office = get('officeFilter').value;
+function render() {
+  const rows = worker ? assigned(orders,person) : mine(orders,person).map(order=>({order}));
+  const end = r => worker ? r.position.job.finishedAt : r.order.archivedAt;
+  for (const id of ['current','archive']) {
+    const past = id === 'archive';
+    get(id).setAttribute('aria-pressed',past === archive);
+    get(id).querySelector('span').textContent = rows.filter(r=>!!end(r)===past).length;
+  }
+  const q = get('search').value.trim().toLowerCase();
   const status = get('statusFilter').value;
-  return orders.filter(order => (!office || office === order.office) && (!status || status === orderState(order))
-    && (!query || [numberOf(order), order.client, order.manager, ...order.positions.map(p => p.name)]
-      .join(' ').toLocaleLowerCase('ru').includes(query)));
+  const shown = rows.filter(r => {
+    const {order:o,position:p} = r;
+    if (!!end(r)!==archive) return false;
+    const fields = worker ? [o.number,p.name,p.job.spec] : [o.number,o.client,...o.positions.map(x=>x.name)];
+    if (!fields.join(' ').toLowerCase().includes(q)) return false;
+    if (!status) return true;
+    if (worker) return p.job.phase===status;
+    if (status==='Не оплачено полностью') return !paidInFull(o);
+    if (status==='Нет подписи') return !o.signed;
+    return orderState(o)===status;
+  }).sort((a,b)=>archive ? end(b)-end(a) : a.order.due.localeCompare(b.order.due));
+  const headers = worker ? ['№','Позиция','Техническое задание','Тираж','Срок','Макет','Время',...(archive?['Начало','Готово']:['Действие'])] :
+    ['№','Клиент','Позиция','Тираж','Срок','Сумма','Оплата','Док. подписаны','Статус',...(archive?['Закрыт']:[]),'Действие'];
+  get('head').innerHTML='<tr>'+headers.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr>';
+  get('rows').innerHTML=shown.map(worker ? workerRow : managerRow).join('') ||
+    '<tr><td class="empty" colspan="'+headers.length+'">'+(q || status?'Совпадений нет':archive?'Архив пока пуст':worker?'Нет текущих заданий':'Нет текущих заказов')+'</td></tr>';
+  get('summary').textContent = 'Показано '+shown.length+' · '+person+(worker?'':' · Нажмите на строку, чтобы открыть заказ');
+  if (get('details').open && selected()) renderCard(selected());
 }
-
-function renderOrders() {
-  const visible = filteredOrders();
-  get('orderCount').textContent = visible.length + ' / ' + orders.length;
-  get('orderList').innerHTML = visible.map(order => {
-    const count = order.positions.length;
-    return '<button class="order-row" type="button" data-action="select" data-id="' + esc(order.id) +
-      '" aria-pressed="' + (order.id === selectedId) + '"><span class="row-head"><strong>' + numberOf(order) + '</strong>' +
-      pill(orderState(order)) + '</span><span>' + esc(order.client) + '</span><span class="row-meta"><span>' +
-      esc(order.office) + ' · ' + count + ' поз.</span><span>' + money(totalOf(order)) + '</span></span></button>';
-  }).join('') || '<p class="empty">По этому фильтру заказов нет.</p>';
-  renderCard(selected());
-}
-
 function renderPosition(order, position) {
   const job = position.job;
   const mockup = testLink(job?.mockup || position.mockup);
@@ -155,8 +222,8 @@ function renderPosition(order, position) {
     money(position.amount) + '</strong></div><p class="muted">' + esc(position.quantity) + ' шт.' +
     (position.calculator ? ' · Расчёт ' + esc(position.calculator) : '') + '</p><p>' + esc(spec || 'ТЗ не заполнено') +
     '</p><div class="actions">' + (job
-      ? pill(job.phase) + '<span class="state-line">' + esc(job.route) + ' · ' + esc(job.id) + link + '</span>'
-      : order.issued ? '' : action('Передать в цех', 'send', position.id) + action('Изменить', 'edit-position', position.id) + link) +
+      ? pill(job.phase) + '<span class="state-line">' + esc(job.worker) + (job.finishedAt ? ' · ' + elapsed(job) : '') + link + '</span>'
+      : order.completedAt ? '' : action('Передать в цех', 'send', position.id) + action('Изменить', 'edit-position', position.id) + link) +
     '</div></article>';
 }
 
@@ -167,58 +234,41 @@ function renderCard(order) {
     return;
   }
   const info = [['Офис',order.office], ['Менеджер',order.manager], ['Принят',displayDate(order.created)],
-    ['Срок выдачи',displayDate(order.due)], ['Документы',order.documents], ['Получение',order.delivery]];
+    ['Срок выдачи',displayDate(order.due)], ['Документы',order.signed ? 'Подписаны' : 'Нет подписи'], ['Получение',order.delivery]];
   if (order.contact) info.push(['Контакт',order.contact]);
-  const ready = orderState(order) === 'Готов';
+  get('detailTitle').textContent = 'Заказ ' + order.number;
+  if (order.archivedAt) info.push(['В архиве с',stamp(order.archivedAt)]);
   const sum = totalOf(order);
-  card.innerHTML = '<div class="card-actions"><div><p class="muted">' + numberOf(order) + '</p><h2>' + esc(order.client) +
-    '</h2></div><div class="actions">' + pill(orderState(order)) + action('Изменить заказ', 'edit-order', order.id) +
-    (ready ? action('Выдать заказ', 'issue', order.id, 'primary') : '') + '</div></div><dl class="meta-grid">' +
+  card.innerHTML = '<div class="card-actions"><div><h2>' + esc(order.client) +
+    '</h2></div><div class="actions">' + pill(orderState(order)) + (order.archivedAt ? '' : action('Изменить заказ', 'edit-order', order.id)) +
+    (ready(order) && !order.completedAt ? finish(order) : '') + '</div></div><dl class="meta-grid">' +
     info.map(([label,value]) => '<div><dt>' + label + '</dt><dd>' + esc(value) + '</dd></div>').join('') +
     '</dl>' + (order.notes ? '<p class="notes">' + esc(order.notes) + '</p>' : '') +
     '<div class="position-heading"><h2>Позиции (' + order.positions.length + ')</h2><div class="actions">' +
-    (!order.issued ? action('+ Вручную', 'add-position', order.id) + action('Из калькулятора', 'calculate', order.id, 'primary') : '') +
+    (!order.completedAt ? action('+ Вручную', 'add-position', order.id) + action('Из калькулятора', 'calculate', order.id, 'primary') : '') +
     '</div></div>' + (order.positions.map(position => renderPosition(order, position)).join('') ||
       '<p class="empty">Позиции появятся здесь после добавления.</p>') +
     '<dl class="order-total"><div><dt>Сумма заказа</dt><dd>' + money(sum) + '</dd></div><div><dt>Оплата</dt><dd>' +
     money(order.paid) + ' ' + pill(paymentState(order)) + '</dd></div><div><dt>К оплате</dt><dd>' +
-    money(Math.max(0, sum - order.paid)) + '</dd></div></dl>';
+    money(Math.max(0, sum - order.paid)) + '</dd></div></dl>' + (order.archivedAt ? '' : '<div class="notes">' +
+      '<label class="check">'+check(order)+' Документы подписаны</label>' +
+      (ready(order) && !order.completedAt ? 'Нажмите «Выполнен» после выдачи заказа. ' : '') +
+      (order.completedAt ? 'Для архива осталось — '+reason(order) : '') + '</div>');
 }
 
-function renderQueue() {
-  const route = get('routeFilter').value;
-  const jobs = orders.flatMap(order => order.positions.filter(p => p.job && (!route || p.job.route === route))
-    .map(position => ({order, position})));
-  get('productionList').innerHTML = jobs.map(({order, position}) => {
-    const job = position.job, next = phases[phases.indexOf(job.phase) + 1];
-    const mockup = testLink(job.mockup);
-    return '<article class="position"><div class="row-head"><h3>' + esc(position.name) + '</h3>' + pill(job.phase) +
-      '</div><p class="muted">' + esc(job.id) + ' · ' + numberOf(order) + ' · ' + esc(job.route) + ' · ' +
-      esc(position.quantity) + ' шт. · Срок ' + displayDate(order.due) + '</p><p>' + esc(job.spec) +
-      '</p><div class="actions">' + (next ? action(next === 'Принято' ? 'Принять' : 'Отметить готовым', 'advance', job.id, 'primary') : '') +
-      action('Открыть заказ', 'open-order', order.id) +
-      (mockup ? '<a href="' + esc(mockup) + '" target="_blank" rel="noopener noreferrer">Открыть макет</a>' : '') + '</div></article>';
-  }).join('') || '<p class="empty">По этому участку заданий пока нет.</p>';
-}
-
-function render() {
-  renderOrders();
-  renderQueue();
-}
 
 function save(message) {
   persist();
   render();
   notify(message);
 }
-
-function selectOrder(id, scroll = false) {
-  if (!findOrder(id)) return;
-  selectedId = id;
-  setView('orders');
-  if (scroll && window.matchMedia('(max-width: 720px)').matches) get('orderCard').scrollIntoView({block:'start'});
+function saveOrder(o,msg) {
+  if (closeOrder(o)) {
+    get('details').close();
+    msg = 'Заказ '+o.number+' перемещён в архив.';
+  } else if (o.completedAt) msg = 'Заказ '+o.number+' остаётся в текущих — '+reason(o)+'.';
+  save(msg);
 }
-
 function openEditor(mode, order, position) {
   editing = {mode, id:order?.id, positionId:position?.id};
   const titles = {'new-order':'Новый заказ', 'edit-order':'Изменить заказ',
@@ -228,18 +278,17 @@ function openEditor(mode, order, position) {
   get('editorError').hidden = true;
   if (mode.endsWith('-order')) {
     get('editorFields').innerHTML = textField('client','Клиент',order?.client,'required maxlength="100"','full') +
-      selectField('office','Офис',offices,order?.office) +
-      textField('manager','Менеджер',order?.manager,'required maxlength="80"') +
+      '<p class="full">Иркутск · '+esc(person)+'</p>' +
       textField('contact','Тестовый контакт',order?.contact,'maxlength="100"') +
       textField('due','Срок выдачи',order?.due || dateIn(2),'required type="date"') +
       textField('paid','Оплачено, ₽',(order?.paid || 0) / 100,'type="number" min="0" max="100000000" step=".01" required') +
-      selectField('documents','Документы',documentStates,order?.documents) +
+      '<label class="check"><input type="checkbox" name="signed" '+(order?.signed?'checked':'')+'>Документы подписаны</label>' +
       selectField('delivery','Получение',['Самовывоз','Доставка','Доставка и монтаж'],order?.delivery) +
       textarea('notes','Комментарий',order?.notes);
   } else if (mode === 'send') {
     get('editorFields').innerHTML = '<p class="full"><strong>' + esc(position.name) + '</strong> · ' +
       esc(position.quantity) + ' шт. · ' + numberOf(order) + '</p>' +
-      selectField('route','Участок',routes,'','<option value="">Выберите участок</option>') +
+      selectField('route','Изготовитель и участок',routes,'','<option value="">Выберите сотрудника</option>') +
       textField('mockup','Ссылка на макет',position.mockup,'type="url" maxlength="500"') +
       textarea('spec','ТЗ для цеха',position.spec,'required');
   } else {
@@ -268,25 +317,30 @@ get('editorForm').addEventListener('submit', event => {
   if (!editing) return;
   const fields = new FormData(event.currentTarget);
   const value = name => String(fields.get(name) || '').trim();
-  orders = readSaved() ?? orders;
+  change(() => submitEdit(value));
+});
+
+function submitEdit(value) {
   let order = findOrder(editing.id);
   const position = findPosition(order, editing.positionId);
+  if (order?.archivedAt) return editorError('Заказ уже в архиве.');
   let message = 'Изменения сохранены.';
   if (editing.mode.endsWith('-order')) {
-    if (!value('client') || !value('manager')) return editorError('Укажите клиента и менеджера.');
+    if (!value('client')) return editorError('Укажите клиента.');
     const paid = priceFromForm(value('paid'));
     if (paid === null) return editorError('Проверьте сумму оплаты.');
     if (editing.mode === 'new-order') {
-      order = {id:uid(), number:Math.max(1040, ...orders.map(x => x.number)) + 1, created:dateIn(0), positions:[]};
+      const created = dateIn(0);
+      order = {id:uid(), number:nextNumber(orders,created), created, positions:[]};
       orders.unshift(order);
-      for (const id of ['search','officeFilter','statusFilter']) get(id).value = '';
+      for (const id of ['search','statusFilter']) get(id).value = '';
       message = 'Тестовый заказ создан.';
     }
     if (!order) return editorError('Заказ уже недоступен.');
-    Object.assign(order, {client:value('client'), office:value('office'), manager:value('manager'), contact:value('contact'), due:value('due'),
-      paid, documents:value('documents'), delivery:value('delivery'), notes:value('notes')});
+    Object.assign(order, {client:value('client'), office:'Иркутск', manager:person, contact:value('contact'), due:value('due'),
+      paid, signed:!!value('signed'), delivery:value('delivery'), notes:value('notes')});
   } else {
-    if (!order || order.issued) return editorError('Заказ недоступен для изменений.');
+    if (!order || order.completedAt) return editorError('Заказ недоступен для изменений.');
     const mockup = testLink(value('mockup'));
     if (value('mockup') && !mockup) return editorError('Укажите ссылку на макет с http:// или https://.');
     if (editing.mode === 'send') {
@@ -296,9 +350,8 @@ get('editorForm').addEventListener('submit', event => {
         return save('Задание уже есть в очереди цеха.');
       }
       if (!routes.includes(value('route')) || !value('spec')) return editorError('Выберите участок и заполните ТЗ.');
-      position.job = {id:'ЗД-' + order.number + '-' + String(order.positions.indexOf(position) + 1).padStart(2, '0'),
-        route:value('route'), spec:value('spec'), mockup, phase:'Передано'};
-      message = 'Позиция передана в тестовую очередь цеха.';
+      position.job = {id:uid(), worker:value('route'), spec:value('spec'), mockup, phase:'Передано'};
+      message = 'Позиция передана — ' + value('route') + '.';
     } else {
       if (editing.mode === 'edit-position' && (!position || position.job)) return editorError('Позиция уже передана или недоступна.');
       const quantity = Number(value('quantity'));
@@ -313,8 +366,10 @@ get('editorForm').addEventListener('submit', event => {
   }
   selectedId = order.id;
   get('editor').close();
-  save(message);
-});
+  saveOrder(order,message);
+  if (!order.archivedAt && !get('details').open) get('details').showModal();
+  if (!order.archivedAt) renderCard(order);
+}
 
 function openCalculator(order) {
   calculatorRequest = {orderId:order.id, token:uid()};
@@ -334,9 +389,7 @@ window.addEventListener('message', event => {
       !payload || payload.type !== 'printirk:orders-positions' || payload.token !== request.token ||
       !Array.isArray(payload.positions) || !payload.positions.length || payload.positions.length > 100 ||
       typeof payload.version !== 'string' || payload.version.length > 100) return;
-  orders = readSaved() ?? orders;
-  const order = findOrder(request.orderId);
-  if (!order || order.issued) return;
+
   const positions = [];
   for (const item of payload.positions) {
     if (!item || typeof item.name !== 'string' || !item.name.trim() || typeof item.spec !== 'string' ||
@@ -345,56 +398,97 @@ window.addEventListener('message', event => {
     positions.push({id:uid(), name:item.name.slice(0, 140), spec:item.spec.slice(0, 1600),
       quantity:item.quantity, amount:item.amount, calculator:payload.version});
   }
-  order.positions.push(...positions);
-  selectedId = order.id;
-  calculatorRequest = null;
-  get('calculatorDialog').close();
-  save('Позиции из калькулятора добавлены: ' + positions.length + '.');
+  change(() => {
+    const order = findOrder(request.orderId);
+    if (!order || order.completedAt || calculatorRequest !== request) return;
+    order.positions.push(...positions);
+    selectedId = order.id;
+    calculatorRequest = null;
+    get('calculatorDialog').close();
+    save('Позиции из калькулятора добавлены: ' + positions.length + '.');
+  });
+});
+
+
+document.addEventListener('change', event => {
+  const id = event.target.dataset.sign;
+  if (!id || worker) return;
+  const signed = event.target.checked;
+  change(() => {
+    const o = findOrder(id);
+    if (!o || o.archivedAt) return render();
+    o.signed = signed;
+    saveOrder(o,signed ? 'Документы подписаны.' : 'Отметка о подписи снята.');
+  });
 });
 
 document.addEventListener('click', event => {
+  if (event.target.closest('input,label,select,a')) return;
   const button = event.target.closest('button');
-  if (!button) return;
-  const {view:next, close, action:name, id} = button.dataset;
-  if (next) return setView(next);
+  const row = event.target.closest('tr[data-id]');
+  if (!button && !row) return;
+  const {close, action:name, id} = (button || row).dataset;
   if (close) return get(close).close();
-  if (name === 'select' || name === 'open-order') return selectOrder(id, true);
-  const order = selected();
-  const position = findPosition(order, id);
-  if (name === 'edit-order') return openEditor('edit-order', findOrder(id));
-  if (name === 'add-position' && order && !order.issued) return openEditor('add-position', order);
-  if (name === 'edit-position' && position && !position.job) return openEditor('edit-position', order, position);
-  if (name === 'send' && position && !position.job) return openEditor('send', order, position);
-  if (name === 'calculate' && order && !order.issued) return openCalculator(order);
-  if (name === 'issue' || name === 'advance') {
-    orders = readSaved() ?? orders;
-    if (name === 'issue') {
-      const target = findOrder(id);
-      if (target && orderState(target) === 'Готов') {
-        target.issued = true;
-        save('Заказ отмечен выданным.');
-      }
-      return;
-    }
-    const job = orders.flatMap(item => item.positions).find(item => item.job?.id === id)?.job;
-    const phase = job && phases[phases.indexOf(job.phase) + 1];
-    if (phase) {
-      job.phase = phase;
-      save('Статус задания обновлён: ' + phase + '.');
-    }
+  if (worker && (name==='start' || name==='stop')) {
+    return change(() => {
+      const entry = assigned(orders,person).find(r=>r.position.job.id===id);
+      const j = entry?.position.job;
+      if (!advance(j,person,name==='start'?'Передано':'Делаю')) return render();
+      save(name==='start'?'Таймер запущен.':'Задание '+entry.order.number+' в архиве · '+elapsed(j)+'. Статус передан менеджеру.');
+    });
   }
+  if (worker) return;
+  if (name==='open' || (!button && row)) {
+    selectedId = id;
+    if (!selected()) return;
+    notify('');
+    renderCard(selected());
+    get('details').showModal();
+    return;
+  }
+  if (archive) return;
+  if (name==='complete') {
+    return change(() => {
+      const target = findOrder(id);
+      if (target && complete(target)) saveOrder(target,'Заказ выполнен.');
+      else render();
+    });
+  }
+  const order = selected();
+  if (!order || order.archivedAt) return;
+  const position = findPosition(order,id);
+  if (name==='edit-order') return openEditor(name,order);
+  if (order.completedAt) return;
+  if (name==='add-position') return openEditor(name,order);
+  if (name==='calculate') return openCalculator(order);
+  if (['edit-position','send'].includes(name) && position && !position.job) openEditor(name,order,position);
 });
 
-get('officeFilter').insertAdjacentHTML('beforeend', options(offices));
-get('routeFilter').insertAdjacentHTML('beforeend', options(routes));
-get('newOrder').addEventListener('click', () => openEditor('new-order'));
-get('search').addEventListener('input', renderOrders);
-for (const id of ['officeFilter','statusFilter']) get(id).addEventListener('change', renderOrders);
-get('routeFilter').addEventListener('change', renderQueue);
-window.addEventListener('storage', event => {
-  if (event.key !== storageKey) return;
-  orders = readSaved() ?? fixture();
-  if (!selected()) selectedId = orders[0]?.id;
+get('managers').onclick = () => { if (worker) navigate(false,0); };
+get('workers').onclick = () => { if (!worker) navigate(true,0); };
+get('person').onchange = e => navigate(worker,e.target.selectedIndex,archive);
+get('current').onclick = () => navigate(worker,get('person').selectedIndex);
+get('archive').onclick = () => navigate(worker,get('person').selectedIndex,true);
+get('newOrder').onclick = () => openEditor('new-order');
+get('search').oninput = render;
+get('statusFilter').onchange = render;
+window.addEventListener('hashchange',choose);
+window.addEventListener('storage',e => {
+  if (e.key !== storageKey) return;
+  const finished = new Set(orders?.flatMap(o => o.positions.filter(p=>p.job?.finishedAt).map(p=>p.id)));
+  orders = readSaved() ?? orders;
   render();
+  if (!worker && !archive) {
+    const updates = mine(orders,person).flatMap(o => o.positions
+      .filter(p => p.job?.finishedAt && !finished.has(p.id))
+      .map(p => o.number + ' · ' + p.name));
+    if (updates.length) notify('Готово — ' + updates.join(', '));
+  }
 });
-render();
+setInterval(() => {
+  for (const el of document.querySelectorAll('[data-start]')) el.textContent = elapsed({startedAt:Number(el.dataset.start)});
+},1000);
+change(() => {
+  if (!orders) { orders = fixture(); persist(); }
+  choose();
+});
