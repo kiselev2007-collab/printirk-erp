@@ -177,7 +177,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 </div>
 
 <script>
-const CALC_VERSION='journal-errors-2026-10-29.40';
+const CALC_VERSION='journal-errors-2026-12-15.41';
 document.getElementById('calcVersion').textContent='Версия '+CALC_VERSION;
 const money=v=>Math.ceil(Number(v)||0).toLocaleString('ru-RU')+' ₽';
 const n=v=>Number(String(v??0).replace(',','.'))||0;
@@ -573,7 +573,8 @@ function detectedSizesUI(x){
 function upOnSheet(sw,sh,w,h,format=''){
   const standard={
     '320x450':{A3:1,A4:2,A5:4,A6:8,A7:16},
-    '320x225':{A4:1,A5:2,A6:4,A7:8}
+    '320x225':{A4:1,A5:2,A6:4,A7:8},
+    '210x297':{A4:1,A5:2,A6:4,A7:8}
   };
   const key=sw+'x'+sh;
   if(format&&standard[key]?.[format])return standard[key][format];
@@ -839,7 +840,10 @@ function isRollLam(v){return ['roll_gloss','roll_matte','roll_glitter','roll_sof
 function digitalOptions(x){
  const sec=digitalSection(),defs=[{name:'SRA4',fmt:'A4',w:320,h:225},{name:'SRA3',fmt:'A3',w:320,h:450}],paperKey=x.paperKey||String(x.density);
  return defs.map(s=>{
-   const up=upOnSheet(s.w,s.h,x.wmm,x.hmm,x.format);if(!up)return null;
+   // Tracing paper is stocked as A4. The A4 digital tariff still applies.
+   const sheet=s.fmt==='A4'&&paperKey.startsWith('Калька A4')
+     ? {name:'A4',fmt:'A4',w:formatsMM.A4[0],h:formatsMM.A4[1]} : s;
+   const up=upOnSheet(sheet.w,sheet.h,x.wmm,x.hmm,x.format);if(!up)return null;
    const sheets=Math.ceil(x.qty/up);
    const baseTable=sec.base_80gsm||sec.base_90gsm||{};
    const unit=x.color?.startsWith('1+')?digitalBwRate(s.fmt,x.color==='1+1'?2:1):tierPrice(baseTable?.[s.fmt]?.[x.color],sheets,true);if(unit==null||unit<=0)return null;
@@ -850,7 +854,7 @@ function digitalOptions(x){
    const paperMinimum=Number(paper?.minimum_order_rub||0);
    const paperCost=((paper?.cost!=null)?paper.cost:(paper?.sale||0)/1.1)*sheets;
    const cost=unit*sheets/1.1+paperCost;
-   return {...s,up,sheets,unit,sale,cost,paper,paperKey,paperMinimum};
+   return {...sheet,up,sheets,unit,sale,cost,paper,paperKey,paperMinimum};
  }).filter(Boolean);
 }
 function bestDigitalOption(x){
@@ -879,15 +883,19 @@ function packetLamSheets(x,opt,fmt){
  const up=Math.max(Math.floor(sheet[0]/x.wmm)*Math.floor(sheet[1]/x.hmm),Math.floor(sheet[0]/x.hmm)*Math.floor(sheet[1]/x.wmm));
  return up?Math.ceil(x.qty/up):0;
 }
+function hasTracingPaper(t){return hasRuToken(t,'кальк(?:а|е|и|ой|ою|у)?')}
 function digitalPaperKeyFromText(t,density){
  if(/самокле|самоклей|наклей/.test(t)&&/прозрач/.test(t))return 'Самоклеющаяся прозрачная';
  if(/самокле|самоклей/.test(t))return 'Самоклеющаяся';
  if(/полилит/.test(t)&&/300/.test(t))return 'Полилит 300 мкр';
  if(/полилит/.test(t))return 'Полилит 150 мкр';
  if(/shyne|шайн|дизайнерск[а-яё]*\s+карт|диз[.\s-]*картон/.test(t))return 'Дизайнерский картон SHYNE WHITE';
- if(/кальк/.test(t)&&/200/.test(t))return 'Калька A4 200';
- if(/кальк/.test(t)&&/150/.test(t))return 'Калька A4 150';
- if(/кальк/.test(t))return 'Калька A4';
+ if(hasTracingPaper(t)){
+   const explicitDensity=t.match(/(?:^|[^0-9a-zа-яё])(150|200)\s*г(?:р(?:амм(?:а|ов)?)?)?(?=$|[^0-9a-zа-яё])/i);
+   const densityAfterPaper=t.match(/кальк(?:а|е|и|ой|ою|у)?\s+(?:(?:а|a)\s*4\s+)?(150|200)(?=$|[\s,.;-])(?!\s*(?:шт|экз|[xх×*]))/i);
+   const tracingDensity=explicitDensity?.[1]||densityAfterPaper?.[1];
+   return tracingDensity?'Калька A4 '+tracingDensity:'Калька A4';
+ }
  return String(density||80);
 }
 function digitalProductKind(t){
@@ -1373,7 +1381,7 @@ function parseLine(line){
  }
  const paperSticker=/накле(?:йк|ек)|этикет/.test(t) && (/цифр/.test(t)||/офсет/.test(t)||/бумажн[а-яё]*\s+самокле|самокле[а-яё]*\s+бумаж/.test(t));
  const namedPoly=/листов(?:к|ок)|буклет|флаер|винн[а-яё]*\s+карт|барн[а-яё]*\s+карт|меню|визит|визикт|открыт(?:к|ок)|приглаш|сертификат|серт|бланк|благодар|грамот|купон|абонем|абоним|билет|вкладыш/.test(t) || synonymMatch(t,'digital_product');
- const genericPoly=!!(colorText&&(density||bw||bwText)&&qty&&(fm||parseSize(t)));
+ const genericPoly=!!(colorText&&(density||bw||bwText||hasTracingPaper(t))&&qty&&(fm||parseSize(t)));
  const poly=namedPoly||genericPoly||paperSticker;
  const lamSoft=/софт|soft\s*touch|силк/.test(t);
  if(paperSticker && /офсет/.test(t)){
