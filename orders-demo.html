@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Текущие заказы · PRINTIRK</title>
+  <link rel="stylesheet" href="orders-demo.css">
+  <script src="orders-demo.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a href="./" class="brand"><span class="brand-mark">P</span>PRINTIRK</a>
+    <nav aria-label="Разделы">
+      <button type="button" data-view="orders" aria-current="page">Текущие заказы</button>
+      <button type="button" data-view="production">Очередь цеха</button>
+    </nav>
+    <span class="demo-mark">Тестовый режим</span>
+  </header>
+
+  <main>
+    <div class="heading">
+      <div><h1 id="pageTitle">Текущие заказы</h1><p id="pageCaption">Демонстрационные данные сохраняются в этом браузере.</p></div>
+      <button class="primary" id="newOrder" type="button">+ Новый заказ</button>
+    </div>
+    <p id="feedback" class="feedback" role="status" hidden></p>
+    <div class="workspace" id="ordersView">
+      <section class="panel order-list" aria-labelledby="listTitle">
+        <div class="panel-head"><h2 id="listTitle">Заказы</h2><span id="orderCount" class="muted"></span></div>
+        <div class="filters">
+          <label class="full">Поиск<input type="search" id="search" placeholder="По номеру, клиенту или позиции"></label>
+          <label>Офис<select id="officeFilter"><option value="">Все офисы</option></select></label>
+          <label>Статус<select id="statusFilter"><option value="">Все статусы</option><option>Новый</option><option>В работе</option><option>Готов</option><option>Выдан</option></select></label>
+        </div>
+        <div class="list-items" id="orderList"></div>
+      </section>
+      <section class="panel order-card" id="orderCard" aria-label="Карточка заказа"></section>
+    </div>
+    <section class="panel queue" id="productionView" aria-label="Очередь цеха" hidden>
+      <div class="panel-head">
+        <h2>Задания</h2>
+        <label class="queue-filter">Производственный участок<select id="routeFilter"><option value="">Все участки</option></select></label>
+      </div>
+      <div id="productionList"></div>
+    </section>
+  </main>
+
+  <dialog id="editor">
+    <form id="editorForm">
+      <div class="dialog-head"><h2 id="editorTitle"></h2><button type="button" class="icon-button" data-close="editor" aria-label="Закрыть">×</button></div>
+      <div id="editorFields" class="editor-grid"></div>
+      <p id="editorError" class="inline-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" data-close="editor">Отмена</button><button id="editorSubmit" type="submit" class="primary">Сохранить</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="calculatorDialog" class="calculator-dialog">
+    <div class="dialog-head"><h2>Рассчитать позиции заказа</h2><button type="button" class="icon-button" data-close="calculatorDialog" aria-label="Закрыть калькулятор">×</button></div>
+    <iframe id="calculatorFrame" title="Калькулятор позиции заказа"></iframe>
+  </dialog>
+</body>
+</html>

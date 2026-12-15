@@ -52,6 +52,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 .modalback{position:fixed;inset:0;background:rgba(20,28,42,.38);display:none;align-items:center;justify-content:center;z-index:50;padding:18px}.modalback.show{display:flex}.modal{width:min(560px,100%);background:#fff;border-radius:16px;padding:18px;box-shadow:0 28px 80px rgba(25,35,55,.25)}.modal h3{margin:0 0 12px}.modal .actions{justify-content:flex-end}
 .error-row{display:grid;grid-template-columns:140px 130px 1fr 180px;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);font-size:12px}.error-row small{color:var(--muted)}
 @media(max-width:1050px){.grid{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}.formgrid,.post{grid-template-columns:repeat(2,1fr)}}@media(max-width:760px){.app{grid-template-columns:1fr}aside{display:none}.content{padding:14px}.top{padding:0 14px}.grid{grid-template-columns:1fr}.formgrid,.post{grid-template-columns:1fr}.recognizer{grid-template-columns:1fr}.result-row{grid-template-columns:1fr 90px}.hide-mobile{display:none}}@media print{aside,.top,.head,.steps,.no-print,#priceView,#autoView{display:none!important}body,.app,main,.content,.view{background:#fff!important;display:block!important}#signView{display:block!important}.panel{box-shadow:none;border:1px solid #bbb}.two{grid-template-columns:1fr}}
+#exportOrderPositions[hidden]{display:none}.order-demo-embed .app{display:block}.order-demo-embed aside,.order-demo-embed .top,.order-demo-embed .flagbtn{display:none}.order-demo-embed .content{padding:10px}.order-demo-embed .two{grid-template-columns:minmax(0,1.35fr) minmax(260px,.65fr)}@media(max-width:720px){.order-demo-embed .two{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -130,6 +131,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
   <div id="autoSummaryItems"><div class="summary-items-empty">Позиции появятся после добавления в расчёт.</div></div>
 </div>
 <div class="total" style="margin-top:16px"><span>Итого</span><strong id="autoFinal">0 ₽</strong></div>
+<div class="actions" id="exportOrderPositions" hidden><button type="button" class="btn primary" id="useOrderPositions" disabled>Перенести позиции в заказ</button></div>
 <p class="note">После распознавания менеджер проверяет параметры. Для каждого материала показываются только допустимые операции.</p>
 </div>
 </div>
@@ -211,6 +213,9 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 
 <script>
 const CALC_VERSION='quick-spec-2026-12-15.43';
+const ordersDemoToken=new URLSearchParams(location.search||'').get('ordersDemo');
+const embeddedOrderDemo=Boolean(ordersDemoToken&&typeof window!=='undefined'&&window.parent!==window
+  &&document.referrer&&new URL(document.referrer).origin===location.origin);
 document.getElementById('calcVersion').textContent='Версия '+CALC_VERSION;
 const money=v=>Math.ceil(Number(v)||0).toLocaleString('ru-RU')+' ₽';
 const n=v=>Number(String(v??0).replace(',','.'))||0;
@@ -2781,7 +2786,8 @@ function renderAuto(){
    summary.innerHTML=autoItems.length?autoItems.map(x=>'<div class="summary-item"><span class="summary-item-name">'+autoSummaryLabel(x)+'</span><span class="summary-item-price">— '+money(x.price)+'</span></div>').join(''):'<div class="summary-items-empty">Позиции появятся после добавления в расчёт.</div>';
  }
  const total=autoItems.reduce((sum,x)=>sum+x.price,0);
- document.getElementById('autoFinal').textContent=money(total)
+ document.getElementById('autoFinal').textContent=money(total);
+ if(embeddedOrderDemo)document.getElementById('useOrderPositions').disabled=!autoItems.length;
 }
 function removeAuto(i){autoItems.splice(i,1);renderAuto()}
 let errorTarget=null,errorContext=null;
@@ -2817,7 +2823,7 @@ function openDetectedError(i){
 document.getElementById('cancelError').onclick=closeErrorModal;
 document.getElementById('errorModal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeErrorModal()});
 async function sendErrorToSharedLog(err){
- if(!errorLogConfig.enabled||!errorLogConfig.endpoint)return false;
+ if(embeddedOrderDemo||!errorLogConfig.enabled||!errorLogConfig.endpoint)return false;
  const payload=new URLSearchParams();
  const map={
    version:err.version,status:err.status,manager:err.manager,office:err.office,type:err.type,
@@ -2871,6 +2877,21 @@ document.getElementById('saveError').onclick=async()=>{
 document.getElementById('exportErrors').onclick=()=>{const rows=readErrors(),headers=['date','version','status','manager','office','type','source','item','price','cost','total','expected','comment','details','parsed','sync'];const esc=v=>'"'+String(v??'').replaceAll('"','""')+'"';const csv='\ufeff'+headers.join(';')+'\n'+rows.map(r=>headers.map(h=>esc(r[h])).join(';')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='printirk_calc_errors.csv';a.click();URL.revokeObjectURL(a.href)}
 renderErrors();
 document.getElementById('recognizeBtn').onclick=recognize;renderAuto();
+if(embeddedOrderDemo){
+ document.body.classList.add('order-demo-embed');
+ document.getElementById('exportOrderPositions').hidden=false;
+ document.getElementById('useOrderPositions').onclick=()=>{
+   if(!autoItems.length)return;
+   const positions=autoItems.map(item=>{
+     const parsed=JSON.parse(item.parsed||'{}');
+     const label=autoSummaryLabel(item);
+     const spec=item.source&&item.source!==label?label+'\nИсходное ТЗ: '+item.source:label;
+     return {name:label,spec,quantity:Number(parsed.qty)||1,amount:Math.ceil(Number(item.price)||0)*100};
+   });
+   window.parent.postMessage({type:'printirk:orders-positions',token:ordersDemoToken,version:CALC_VERSION,positions},location.origin);
+ };
+ goAuto();
+}
 
 const signConfigs={
 'Буквы на раме':[
