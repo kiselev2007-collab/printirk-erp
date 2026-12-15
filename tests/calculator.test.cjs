@@ -12,7 +12,8 @@ async function calculator(){
   const elements=new Map(),alerts=[];
   const element=id=>{
     if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',textContent:'',style:{},dataset:{},
-      classList:{add(){},remove(){}},setAttribute(){},addEventListener(){},scrollIntoView(){}});
+      classList:{add(){},remove(){}},setAttribute(){},addEventListener(){},scrollIntoView(){},focus(){},
+      setSelectionRange(start,end){this.selectionStart=start;this.selectionEnd=end;}});
     return elements.get(id);
   };
   const context=vm.createContext({
@@ -33,6 +34,81 @@ async function calculator(){
 const print='Пленка 720 дпи, ламинация глянец. Резка в край. 930*955мм 12шт, 1420*955мм 6 шт';
 const works='930*955мм 12шт, 1420*955мм 6 шт  Демонтаж старой пленки и монтаж новой пленки';
 const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-7,`${actual} != ${expected}`);
+
+
+test('quick specification: choose banner stock and print quality beside the text field',async()=>{
+ const c=await calculator();const e=c.elements,order=e.get('orderText');
+ order.value='Плёнка 720 dpi, 500×600 мм, 1 шт.\nбаннер';
+ order.setSelectionRange(order.value.length,order.value.length);
+ c.run('refreshQuickSpec()');
+ function choose(label){
+   const choice=c.run('(()=>{const scope=quickSpecScope(quickSpecOrder.value,quickSpecOrder.selectionStart);return quickCompletionChoices(scope,quickSpecContext(scope.text)).findIndex(x=>x.value==='+JSON.stringify(label)+')})()');
+   assert.ok(choice>=0,label);
+   c.run('chooseQuickCompletion('+choice+')');
+ }
+ choose('300 г');
+ assert.equal(order.value.split('\n')[1],'баннер, 300 г');
+ assert.match(e.get('quickSuggestions').innerHTML,/240 dpi/);
+ assert.doesNotMatch(e.get('quickSuggestions').innerHTML,/720 dpi/);
+ choose('240 dpi');
+ choose('люверсы по углам');
+ assert.equal(order.value.split('\n')[0],'Плёнка 720 dpi, 500×600 мм, 1 шт.');
+ assert.equal(order.value.split('\n')[1],'баннер, 300 г, 240 dpi, люверсы по углам');
+ assert.doesNotMatch(e.get('quickSuggestions').innerHTML,/люверсы через/);
+ choose('Размеры и тираж');
+ assert.equal(e.get('quickSpecDetails').open,true);
+ e.get('quickWidth').value='2100';e.get('quickHeight').value='2000';e.get('quickQty').value='2';
+ await c.run('applyQuickSpec({preventDefault(){}})');
+ const items=JSON.parse(c.run('JSON.stringify(detected)'));
+ assert.deepEqual(items.map(x=>[x.type,x.qty]),[['film',1],['banner',2]]);
+ assert.deepEqual([items[1].productId,items[1].grommetCount],['banner_290',4]);
+ assert.ok(c.addAll()[1].price>0);
+});
+
+test('quick specification: fill from the active line and keep explicit postprocessing',async()=>{
+ const c=await calculator();const e=c.elements,order=e.get('orderText');
+ order.value='Баннер 440, 2×3 м, без люверсов';
+ c.run('refreshQuickSpec()');
+ assert.deepEqual(['quickMaterial','quickWidth','quickHeight'].map(key=>e.get(key).value),['440 г','2000','3000']);
+ assert.equal(e.get('quickMaterial').readOnly,true);
+ e.get('quickQty').value='3';
+ await c.run('applyQuickSpec({preventDefault(){}})');
+ assert.match(order.value,/Баннер 440 г, 2×3 м, без люверсов/);
+ const x=JSON.parse(c.run('JSON.stringify(detected[0])'));
+ assert.equal(x.qty,3);
+ assert.equal(x.noGrommets,true);
+});
+
+test('quick specification: incomplete signs and multi-size lines stay unchanged',async()=>{
+ const c=await calculator();const e=c.elements,order=e.get('orderText');
+ order.value='Табличка ПВХ 3 мм 500×700 мм';
+ c.run('refreshQuickSpec()');
+ c.run('applyQuickSpec({preventDefault(){}})');
+ assert.equal(order.value,'Табличка ПВХ 3 мм 500×700 мм');
+ assert.match(e.get('quickSpecStatus').textContent,/способ печати/);
+ e.get('quickPrinting').value='прямая УФ-печать CMYK';
+ await c.run('applyQuickSpec({preventDefault(){}})');
+ const x=JSON.parse(c.run('JSON.stringify(detected[0])'));
+ assert.deepEqual([x.type,x.material,x.technology,x.wmm,x.hmm],['sign_plate','Пластик 3 мм','uv_standard',500,700]);
+ order.value='Плёнка 720 dpi 500×600 мм 1 шт. 500×700 мм 2 шт.';
+ order.setSelectionRange(order.value.length,order.value.length);
+ c.run('refreshQuickSpec()');
+ assert.equal(e.get('quickApply').disabled,true);
+ assert.equal(e.get('quickSuggestions').hidden,true);
+});
+
+test('quick specification: poster and digital templates pass through the existing calculator',async()=>{
+ const c=await calculator();const e=c.elements,order=e.get('orderText');
+ e.get('quickKind').value='poster';c.run('refreshQuickSpec(true)');
+ e.get('quickWidth').value='1200';e.get('quickHeight').value='840';
+ await c.run('applyQuickSpec({preventDefault(){}})');
+ assert.equal(JSON.parse(c.run('JSON.stringify(detected[0])')).dpi,1440);
+ assert.ok(c.addAll()[0].price>0);
+ order.value='Печать А6 на кальке';order.setSelectionRange(order.value.length,order.value.length);
+ c.run('refreshQuickSpec()');e.get('quickQty').value='50';
+ await c.run('applyQuickSpec({preventDefault(){}})');
+ assert.equal(c.addAll().at(-1).price,754);
+});
 
 test('row 59: A6 color printing on tracing paper uses 13 A4 sheets and the digital tariff',async()=>{
  const c=await calculator();
