@@ -210,7 +210,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 </div>
 
 <script>
-const CALC_VERSION='quick-spec-2026-12-15.42';
+const CALC_VERSION='quick-spec-2026-12-15.43';
 document.getElementById('calcVersion').textContent='Версия '+CALC_VERSION;
 const money=v=>Math.ceil(Number(v)||0).toLocaleString('ru-RU')+' ₽';
 const n=v=>Number(String(v??0).replace(',','.'))||0;
@@ -2622,7 +2622,7 @@ function addDetectedItem(x){
  if(x.type==='banner'){
   const prod=wideProduct(x.productId||'banner_290');
   if(!prod){alert('Материал баннера не найден в прайсе.');return}
-  name=prod.name;
+  name=prod.id==='banner_290'&&x.density===300?'Баннер 300 гр/м²':prod.name;
   const rate=Number(prod.prices?.[String(x.dpi)]||0),costRate=Number(prod.costs_per_m2?.[String(x.dpi)]||0);
   if(!rate){alert('Для «'+prod.name+'» нет подтверждённой цены '+x.dpi+' dpi.');return}
   const is3x6=(Math.abs(Math.min(x.w,x.h)-3)<0.01&&Math.abs(Math.max(x.w,x.h)-6)<0.01);
