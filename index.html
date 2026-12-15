@@ -32,6 +32,18 @@ main{min-width:0}.top{height:70px;background:#fff;border-bottom:1px solid var(--
 .results{display:none;margin-bottom:18px}.results.active{display:block}.result-row{display:grid;grid-template-columns:1fr 140px 140px 120px;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.result-row small{color:var(--muted)}.money{font-weight:800;text-align:right}
 .two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,.65fr);gap:16px}.formgrid{display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));gap:10px}.field{display:flex;flex-direction:column;gap:6px}.field label{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.03em}.field input,.field select,.field textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff;outline:none}.field textarea{min-height:118px;resize:vertical}.field input:focus,.field select:focus,.field textarea:focus{border-color:#ff99c1;box-shadow:0 0 0 3px #fff0f6}
 .recognizer{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:stretch}.recognizer textarea{min-height:110px;border:1px solid var(--line);border-radius:12px;padding:12px;resize:vertical;outline:none}.example{padding:10px 12px;background:#f8fafc;border:1px dashed #dbe2ea;border-radius:10px;color:#6b788b;font-size:12px;line-height:1.55;margin-top:10px}
+.quick-spec{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#f8fafc}
+.quick-spec summary{cursor:pointer;font-size:13px;font-weight:700}
+.quick-spec .note{margin:8px 0}
+.quick-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px;margin-top:8px}
+.quick-fields [hidden]{display:none}
+.quick-spec input:read-only{background:#f1f5f9;color:#475569}
+.quick-spec .actions{align-items:center;margin-top:8px}
+.quick-spec .warning{margin-top:8px}
+.quick-suggestions{display:flex;align-items:baseline;flex-wrap:wrap;gap:7px;margin-top:9px}
+.quick-suggestions[hidden]{display:none}
+.quick-suggestions .btn{padding:5px 9px;font-size:12px;color:#40546c;background:#f8fafc}
+.quick-suggestions .btn:hover,.quick-suggestions .btn:focus-visible{background:var(--pink2);border-color:var(--pink)}
 .detected{margin-top:14px;display:grid;gap:10px}.detected-card{border:1px solid var(--line);border-radius:13px;padding:13px;background:#fcfdff}.detected-head{display:flex;justify-content:space-between;gap:12px;margin-bottom:10px}.detected-head small{color:var(--muted)}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{padding:5px 8px;border-radius:999px;background:#f1f4f8;color:#536176;font-size:11px}.chip.auto{background:#eef7ff;color:#246ab4}.chip.warn{background:#fff5e8;color:#a96b18}
 .post{display:grid;grid-template-columns:repeat(3,minmax(130px,1fr));gap:8px;margin-top:8px}.post .field label{text-transform:none;font-size:11px}.check{border:1px solid var(--line);padding:9px 10px;border-radius:9px;font-size:12px;background:#fafbfd;display:flex;gap:7px;align-items:center}
 table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1px solid #eef1f5;text-align:left;font-size:12px;vertical-align:top}th{color:#8390a2;text-transform:uppercase;font-size:10px}td.right,th.right{text-align:right}
@@ -81,9 +93,30 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 <div class="panel">
 <h2>Что нужно посчитать?</h2>
 <div class="recognizer">
-<textarea id="orderText" placeholder="Например: Баннер 300 гр., 2х3 м, люверсы через 300 мм., карманы ветровые"></textarea>
+<textarea id="orderText" aria-label="Текст технического задания" placeholder="Например: Баннер 300 гр., 2х3 м, люверсы через 300 мм., карманы ветровые"></textarea>
 <button class="btn primary" id="recognizeBtn">Распознать</button>
 </div>
+<div class="quick-suggestions" id="quickSuggestions" role="group" aria-label="Подсказки для текущей строки ТЗ" hidden></div>
+<details class="quick-spec" id="quickSpecDetails">
+  <summary>Размеры и параметры по полям</summary>
+  <p class="note" id="quickSpecHint"></p>
+  <form id="quickSpecForm">
+    <div class="quick-fields">
+      <div class="field"><label for="quickKind">Вид продукции</label><select id="quickKind">
+        <option value="">Выберите шаблон</option><option value="banner">Баннер</option><option value="film">Плёнка</option><option value="poster">Постер</option><option value="sign_plate">Табличка</option><option value="poly">Цифровая печать</option>
+      </select></div>
+      <div class="field" id="quickMaterialWrap"><label for="quickMaterial">Материал</label><input id="quickMaterial" list="quickMaterials" maxlength="120"><datalist id="quickMaterials"></datalist></div>
+      <div class="field" id="quickPrintingWrap"><label for="quickPrinting">Печать</label><input id="quickPrinting" list="quickPrintings" maxlength="120"><datalist id="quickPrintings"></datalist></div>
+      <div class="field" id="quickFormatWrap"><label for="quickFormat">Готовый формат</label><select id="quickFormat"><option value="">Свой размер</option><option>A3</option><option>A4</option><option>A5</option><option>A6</option><option>A7</option></select></div>
+      <div class="field" id="quickWidthWrap"><label for="quickWidth">Ширина, мм</label><input id="quickWidth" type="number" min="0.1" step="any" inputmode="decimal"></div>
+      <div class="field" id="quickHeightWrap"><label for="quickHeight">Высота, мм</label><input id="quickHeight" type="number" min="0.1" step="any" inputmode="decimal"></div>
+      <div class="field" id="quickQtyWrap"><label for="quickQty">Количество, шт.</label><input id="quickQty" type="number" min="1" step="1" inputmode="numeric" placeholder="1"></div>
+      <div class="field" id="quickFinishWrap"><label for="quickFinish">Добавить обработку</label><input id="quickFinish" list="quickFinishes" maxlength="180"><datalist id="quickFinishes"></datalist></div>
+    </div>
+    <div class="actions"><button class="btn" id="quickApply" type="submit">Подставить в ТЗ</button></div>
+    <div id="quickSpecStatus" role="status" class="warning" hidden></div>
+  </form>
+</details>
 <div class="detected" id="detected"></div>
 </div>
 <div class="panel" style="margin-top:16px">
@@ -177,7 +210,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 </div>
 
 <script>
-const CALC_VERSION='journal-errors-2026-12-15.41';
+const CALC_VERSION='quick-spec-2026-12-15.42';
 document.getElementById('calcVersion').textContent='Версия '+CALC_VERSION;
 const money=v=>Math.ceil(Number(v)||0).toLocaleString('ru-RU')+' ₽';
 const n=v=>Number(String(v??0).replace(',','.'))||0;
@@ -1504,6 +1537,221 @@ function quarterCalendarTier(qty){
 }
 let detected=[],autoItems=[],calculatingGroup=false;
 async function recognize(){await Promise.all([synonymReady,catalogReady]);const raw=document.getElementById('orderText').value;detected=parseAssignments(raw);renderDetected()}
+
+const quickSpecTemplates={
+ banner:{title:'Баннер',material:'440 г',printing:'240 dpi',materials:['290 г','300 г','400 г литой','440 г','510 г литой','транслюцентный 440 г','баннерная сетка'],printings:['240 dpi','360 dpi'],finishes:['люверсы через 300 мм','люверсы по углам','резка в край','усиление края верёвкой','ветровые карманы']},
+ film:{title:'Плёнка',material:'белая',printing:'720 dpi',materials:['белая','прозрачная','перфорированная','транслюцентная','бэклит'],printings:['240 dpi','360 dpi','720 dpi','1440 dpi','УФ-печать'],finishes:['резка в край','контур по макету','глянцевая ламинация','матовая ламинация']},
+ poster:{title:'Постерная бумага',printing:'1440 dpi',printings:['720 dpi','1440 dpi'],finishes:['резка в край','глянцевая ламинация']},
+ sign_plate:{title:'Табличка',materials:['Пластик 3 мм','Пластик 5 мм','Акрил прозрачный 3 мм','Композит белый'],printings:['прямая УФ-печать CMYK','плёнка 720 dpi','плёнка 1440 dpi'],finishes:['глянцевая ламинация','матовая ламинация','фрезеровка']},
+ poly:{title:'Цифровая печать',material:'80 г',printing:'4+0',materials:['80 г','130 г','170 г','300 г','калька','калька 150 г','калька 200 г'],printings:['4+0','4+4','1+0','1+1'],finishes:['резка в край','Soft Touch','скругление углов','биговка']}
+};
+
+function quickSpecKind(text){
+ if(!text)return '';
+ const parsed=parseLine(text);
+ if(Object.hasOwn(quickSpecTemplates,parsed.type))return parsed.type;
+ if(parsed.type!=='unknown')return '';
+ // A placeholder size is used only to classify incomplete text. Its values are never copied.
+ const classified=parseLine(text+', 1000×1000 мм');
+ if(Object.hasOwn(quickSpecTemplates,classified.type))return classified.type;
+ return /цифров|печат|распечат/.test(norm(text))?'poly':'';
+}
+
+function normalizeQuickSpecLine(text){
+ return text.replace(/(банн?ер[а-яё]*\s+)(290|300|400|440|510)(?=$|[\s,.;-])(?![.,]\d|\s*(?:(?:г(?:р)?|мм|см|м)(?=$|[^а-яёa-z])|шт|экз|[xх×*]))/i,'$1$2 г');
+}
+
+function quickSpecScope(value,caret){
+ const at=Number.isInteger(caret)?caret:value.length;
+ const start=at>0?value.lastIndexOf('\n',at-1)+1:0;
+ const next=value.indexOf('\n',at),end=next<0?value.length:next;
+ const line=normalizeQuickSpecLine(value.slice(start,end).trim());
+ const previous=start>0?value.slice(value.lastIndexOf('\n',start-2)+1,start-1).trim():'';
+ const headerType=quickSpecKind(previous);
+ const startsWithSize=/^\d+(?:[.,]\d+)?\s*(?:мм|см|м)?\s*[xх×*]/i.test(line);
+ const inheritsHeader=startsWithSize&&!quickSpecKind(line)&&!parseSize(previous)&&!parseProductQuantity(norm(previous))&&['banner','film','poster'].includes(headerType);
+ return {start,end,line,text:inheritsHeader?previous+' '+line:line};
+}
+
+function quickSpecContext(text){
+ const t=norm(text),kind=quickSpecKind(text),size=parseSize(t);
+ const format=kind==='poly'&&t.match(/(?:^|[^0-9a-zа-яё])[аa]\s*([3-7])(?=$|[^0-9a-zа-яё])/i)?.[1];
+ const commonDpi=t.match(/(?:^|\D)(240|360|720|1440)\s*(?:dpi|дпи)/i)?.[1];
+ const density=t.match(/(?:^|[^0-9])(\d{2,3})\s*г(?:р)?(?=$|[^а-яёa-z])/i)?.[1];
+ const explicitDensity=density?density+' г':'';
+ let printing=commonDpi?commonDpi+' dpi':'';
+ const formatName=format?'A'+format:'';
+ let material='';
+ if(kind==='banner')material=t.match(/баннерн[а-яё]*\s+сетк[а-яё]*|сетк[а-яё]*|транслюц[а-яё]*|китай[а-яё]*|корея|европа/)?.[0]||explicitDensity;
+ if(kind==='film')material=t.match(/бел[а-яё]*|прозрач[а-яё]*|перф[а-яё]*|транслюц[а-яё]*|беклит|бэклит|backlit|светоблок[а-яё]*/)?.[0]||'';
+ if(kind==='sign_plate'){
+   material=signMaterialFromText(t);
+   if(hasUv(t))printing='УФ-печать';
+   else if(!printing&&signTechnologyFromText(t))printing='Плёнка';
+ }
+ if(kind==='film'&&hasUv(t))printing='УФ-печать';
+ if(kind==='poly'){
+   printing=t.match(/(?:4\s*\+\s*[04]|1\s*\+\s*[01])/)?.[0].replace(/\s/g,'')||'';
+   material=hasTracingPaper(t)?digitalPaperKeyFromText(t,0):explicitDensity||'';
+ }
+ const qty=parseProductQuantity(t);
+ return {kind,material,printing,format:formatName,
+   width:size?String(Number(size.wmm.toFixed(3))):formatName?String(formatsMM[formatName][0]):'',
+   height:size?String(Number(size.hmm.toFixed(3))):formatName?String(formatsMM[formatName][1]):'',
+   qty:qty?String(qty):'',
+   complex:splitPositions(text).length>1||[...t.matchAll(/\d+(?:[.,]\d+)?\s*(?:мм|см|м)?\s*[xх×*]\s*\d+/gi)].length>1};
+}
+
+function buildQuickSpec(scope,context,draft){
+ const kind=context.kind||draft.kind,template=quickSpecTemplates[kind];
+ if(!template||context.complex)return {error:'Выберите одну позицию ТЗ.'};
+ const read=key=>String(draft[key]||'').trim().replace(/[\r\n;]+/g,', ');
+ const width=Number(context.width||read('width')),height=Number(context.height||read('height'));
+ const format=context.format||(kind==='poly'?read('format'):'');
+ if(!format&&(!Number.isFinite(width)||width<=0||!Number.isFinite(height)||height<=0))return {error:'Укажите ширину и высоту.'};
+ const qty=Number(context.qty||read('qty'));
+ if(!Number.isSafeInteger(qty)||qty<1)return {error:'Укажите целое количество от 1.'};
+ const material=context.material||read('material'),printing=context.printing||read('printing');
+ if(kind==='sign_plate'&&(!material||!printing))return {error:'Укажите материал и способ печати таблички.'};
+ const size=context.width&&context.height?'':format||width+' × '+height+' мм';
+ const line=[context.kind?'':template.title,scope.line,
+   context.material?'':material,context.printing?'':printing,size,
+   context.qty?'':qty+' шт.',read('finish')].filter(Boolean).join(', ');
+ return {line};
+}
+
+function quickCompletionChoices(scope,context){
+ if(context.complex)return [];
+ const options=(kind,values)=>values.map(value=>({kind,value}));
+ if(!context.kind){
+   const start=norm(scope.line);
+   return options('product',Object.values(quickSpecTemplates).map(spec=>spec.title)
+     .filter(title=>norm(title).startsWith(start)));
+ }
+ const {kind,material,printing}=context;
+ const template=quickSpecTemplates[kind];
+ if(!material&&template.materials)return options('material',template.materials);
+ const sizes=!context.width||!context.height||!context.qty
+   ? [{kind:'size',value:'Размеры и тираж'}] : [];
+ if(!printing){
+   const parsed=parseLine(scope.text+(parseSize(norm(scope.text))?'':', 1000×1000 мм'));
+   const product=wideProduct(parsed.productId||kind);
+   const methods=product?Object.keys(product.prices||{}).map(dpi=>dpi+' dpi'):template.printings;
+   return [...options('printing',methods),...sizes];
+ }
+ const current=norm(scope.text);
+ const conflicts=[
+   [/люверс/,/люверс/],[/ламин|soft touch/,/ламин|soft touch/],[/карман/,/карман/],
+   [/резка в край/,/резк[а-яё]*\s+в край/],[/контур/,/контур|плоттер/],
+   [/усилен/,/усилен/],[/фрезеров/,/фрезеров/],[/скруглен/,/скруглен/],[/бигов/,/бигов/]
+ ];
+ return [...sizes,...options('finish',template.finishes.filter(value=>
+   !conflicts.some(([choice,existing])=>choice.test(norm(value))&&existing.test(current))
+ ))];
+}
+
+function renderQuickCompletions(scope,context){
+ const box=document.getElementById('quickSuggestions');
+ const choices=quickCompletionChoices(scope,context);
+ box.hidden=choices.length===0;
+ box.innerHTML=choices.map(({value},index)=>
+   '<button class="btn" type="button" data-quick-choice="'+index+'">'+value+'</button>'
+ ).join('');
+}
+
+function putQuickSpecLine(scope,line){
+ quickSpecOrder.value=quickSpecOrder.value.slice(0,scope.start)+line+quickSpecOrder.value.slice(scope.end);
+ const caret=scope.start+line.length;
+ quickSpecOrder.focus();
+ quickSpecOrder.setSelectionRange(caret,caret);
+ refreshQuickSpec();
+}
+
+function chooseQuickCompletion(index){
+ const scope=quickSpecScope(quickSpecOrder.value,quickSpecOrder.selectionStart),context=quickSpecContext(scope.text);
+ const choice=quickCompletionChoices(scope,context)[index];
+ if(!choice)return;
+ if(choice.kind==='size'){
+   document.getElementById('quickSpecDetails').open=true;
+   quickField(!context.width?'width':!context.height?'height':'qty').focus();
+   return;
+ }
+ const line=choice.kind==='product'?choice.value:[scope.line,choice.value].filter(Boolean).join(', ');
+ putQuickSpecLine(scope,line);
+}
+
+const quickSpecFields=['kind','material','printing','format','width','height','qty','finish'];
+const quickField=key=>document.getElementById('quick'+key[0].toUpperCase()+key.slice(1));
+const quickSpecOrder=document.getElementById('orderText');
+let quickSpecPreviousScope=null;
+
+function quickSpecMessage(message){
+ const box=document.getElementById('quickSpecStatus');
+ box.textContent=message;
+ box.hidden=!message;
+}
+
+function refreshQuickSpec(force=false){
+ const scope=quickSpecScope(quickSpecOrder.value,quickSpecOrder.selectionStart);
+ if(!force&&quickSpecPreviousScope?.start===scope.start&&quickSpecPreviousScope?.text===scope.text)return;
+ const was=quickSpecPreviousScope;
+ const context=quickSpecContext(scope.text);
+ renderQuickCompletions(scope,context);
+ const kindInput=quickField('kind');
+ if(context.kind||!force){
+   kindInput.value=context.kind||((was?.start===scope.start&&!was.contextKind)?kindInput.value:'');
+ }
+ kindInput.disabled=Boolean(context.kind)||context.complex;
+ const template=quickSpecTemplates[kindInput.value];
+ document.getElementById('quickSpecHint').textContent=context.complex
+   ?'Для быстрого ввода оставьте один размер и одну позицию в строке.'
+   :scope.text?'Поля из текущей строки заполнены. Недостающее можно подставить в ТЗ.'
+     :'Выберите шаблон или напишите начало позиции в ТЗ.';
+ document.getElementById('quickApply').disabled=!template||context.complex;
+ for(const key of quickSpecFields.slice(1)){
+   const input=quickField(key),wrap=quickField(key+'Wrap');
+   const existing=context[key]||'';
+   input.value=existing||template?.[key]||(template&&key==='qty'?'1':'');
+   input.readOnly=Boolean(existing);
+   input.disabled=key==='format'&&Boolean(existing||context.width&&context.height);
+   wrap.hidden=!template||context.complex||(key==='format'&&kindInput.value!=='poly')||
+     (key==='material'&&kindInput.value==='poster');
+ }
+ if(template&&quickField('format').value){
+   quickField('widthWrap').hidden=true;
+   quickField('heightWrap').hidden=true;
+ }
+ for(const [key,id] of [['materials','quickMaterials'],['printings','quickPrintings'],['finishes','quickFinishes']]){
+   document.getElementById(id).innerHTML=(template?.[key]||[]).map(v=>'<option>'+v+'</option>').join('');
+ }
+ quickSpecMessage('');
+ quickSpecPreviousScope={...scope,contextKind:context.kind};
+}
+
+function applyQuickSpec(event){
+ event.preventDefault();
+ const scope=quickSpecScope(quickSpecOrder.value,quickSpecOrder.selectionStart),context=quickSpecContext(scope.text);
+ const draft=Object.fromEntries(quickSpecFields.map(key=>[key,quickField(key).value]));
+ const result=buildQuickSpec(scope,context,draft);
+ if(result.error){quickSpecMessage(result.error);return}
+ putQuickSpecLine(scope,result.line);
+ return recognize();
+}
+for(const event of ['input','click','keyup','select'])quickSpecOrder.addEventListener(event,()=>refreshQuickSpec());
+quickField('kind').addEventListener('change',()=>refreshQuickSpec(true));
+quickField('format').addEventListener('change',()=>{
+ for(const key of ['widthWrap','heightWrap'])quickField(key).hidden=Boolean(quickField('format').value);
+});
+document.getElementById('quickSpecForm').addEventListener('submit',applyQuickSpec);
+document.getElementById('quickSuggestions').addEventListener('click',event=>{
+ const button=event.target.closest('button[data-quick-choice]');
+ if(button)chooseQuickCompletion(Number(button.dataset.quickChoice));
+});
+refreshQuickSpec();
+Promise.all([synonymReady,catalogReady]).then(()=>{
+ const scope=quickSpecScope(quickSpecOrder.value,quickSpecOrder.selectionStart);
+ renderQuickCompletions(scope,quickSpecContext(scope.text));
+});
 function digitalPostUI(i,x){
  const p=x.post||(x.post=postFromText('',x.qty));
  const lam=[
@@ -1543,19 +1791,20 @@ function digitalPostUI(i,x){
 function renderDetected(){
  const box=document.getElementById('detected');if(!detected.length){box.innerHTML='';return}
  box.innerHTML=detected.map((x,i)=>{
-  if(x.error||x.type==='unknown')return '<div class="detected-card"><div class="detected-head"><div><b>'+x.source+'</b><div class="chips"><span class="chip warn">Не удалось определить материал или размер</span></div></div><button class="flagbtn" onclick="openDetectedError('+i+')">⚑ Сообщить об ошибке</button></div></div>';
+  const sourceHtml=String(x.source||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
+  if(x.error||x.type==='unknown')return '<div class="detected-card"><div class="detected-head"><div><b>'+sourceHtml+'</b><div class="chips"><span class="chip warn">Не удалось определить материал или размер</span></div></div><button class="flagbtn" onclick="openDetectedError('+i+')">⚑ Сообщить об ошибке</button></div></div>';
 
   if(x.type==='installation_work'){
     const calc=installationCalc(x),service=installationService(x.serviceKey),percent=/20\s*%/.test(service?.pricing||'');
     const options='<option value="">Выберите работу</option>'+installationServices().map(s=>'<option value="'+s.key+'" '+(x.serviceKey===s.key?'selected':'')+'>'+s.name+' · '+(s.price!=null?money(s.price)+(s.unit?'/'+s.unit:''):s.pricing)+'</option>').join('');
-    return '<div class="detected-card"><div class="detected-head"><div><b>Монтажные работы</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips"><span class="chip '+(calc.error?'warn':'auto')+'">'+(calc.error||money(calc.sale))+'</span></div><div class="post"><div class="field"><label>Работа по прайсу</label><select onchange="installationServiceChange('+i+',this.value)">'+options+'</select></div><div class="field"><label>'+(percent?'Стоимость изделий, ₽':'Объём работ, '+(service?.unit||'шт.'))+'</label><input type="number" min="0" step="0.01" value="'+(percent?x.baseValue:x.measure)+'" onchange="detected['+i+'].'+(percent?'baseValue':'measure')+'=+this.value;renderDetected()"></div><label class="check"><input type="checkbox" '+(x.night?'checked':'')+' onchange="detected['+i+'].night=this.checked;renderDetected()"> Ночной монтаж ×2</label><label class="check"><input type="checkbox" '+(x.specialEquipment?'checked':'')+' onchange="detected['+i+'].specialEquipment=this.checked;renderDetected()"> Со спецтехникой +10%</label></div></div>';
+    return '<div class="detected-card"><div class="detected-head"><div><b>Монтажные работы</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips"><span class="chip '+(calc.error?'warn':'auto')+'">'+(calc.error||money(calc.sale))+'</span></div><div class="post"><div class="field"><label>Работа по прайсу</label><select onchange="installationServiceChange('+i+',this.value)">'+options+'</select></div><div class="field"><label>'+(percent?'Стоимость изделий, ₽':'Объём работ, '+(service?.unit||'шт.'))+'</label><input type="number" min="0" step="0.01" value="'+(percent?x.baseValue:x.measure)+'" onchange="detected['+i+'].'+(percent?'baseValue':'measure')+'=+this.value;renderDetected()"></div><label class="check"><input type="checkbox" '+(x.night?'checked':'')+' onchange="detected['+i+'].night=this.checked;renderDetected()"> Ночной монтаж ×2</label><label class="check"><input type="checkbox" '+(x.specialEquipment?'checked':'')+' onchange="detected['+i+'].specialEquipment=this.checked;renderDetected()"> Со спецтехникой +10%</label></div></div>';
   }
 
   if(x.type==='film_work'){
     const work=filmWorkCalculation(x),title=[x.filmRemove?'Демонтаж плёнки':'',x.filmMount?'Монтаж плёнки':''].filter(Boolean).join(' + ')||'Работы с плёнкой';
     const warning=x.invalidReason||(!work?'Не найден тариф работ с плёнкой':'');
     const sizes=x.sizes?detectedSizesUI(x):'<div class="chips"><span class="chip">'+summarySize(x)+'</span><span class="chip">'+x.qty+' шт.</span><span class="chip">'+detectedArea(x).toFixed(4)+' м²</span></div>';
-    return '<div class="detected-card"><div class="detected-head"><div><b>'+title+'</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div>'+sizes+'<div class="chips">'+(warning?'<span class="chip warn">'+warning+'</span>':'<span class="chip auto">'+money(work.sale)+'</span>')+'</div><div class="post">'+filmWorkUI(i,x)+'</div></div>';
+    return '<div class="detected-card"><div class="detected-head"><div><b>'+title+'</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div>'+sizes+'<div class="chips">'+(warning?'<span class="chip warn">'+warning+'</span>':'<span class="chip auto">'+money(work.sale)+'</span>')+'</div><div class="post">'+filmWorkUI(i,x)+'</div></div>';
   }
 
   if(x.type==='frame_make'){
@@ -1563,13 +1812,13 @@ function renderDetected(){
     const perimeter=2*(x.w+x.h)*x.qty,raw=perimeter*Number(frame?.price||0);
     let chips='<span class="chip">'+Math.round(x.wmm)+'×'+Math.round(x.hmm)+' мм</span><span class="chip">'+perimeter.toFixed(2)+' п.м.</span><span class="chip auto">'+money(raw)+'</span>';
     if(frame?.minimum&&raw<frame.minimum)chips+='<span class="chip warn">рек. минимум '+money(frame.minimum)+'</span>';
-    return '<div class="detected-card"><div class="detected-head"><div><b>Изготовление рамы</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post"><div class="field"><label>Тип рамы</label><select onchange="detected['+i+'].frameName=this.value;renderDetected()">'+opts+'</select></div></div></div>';
+    return '<div class="detected-card"><div class="detected-head"><div><b>Изготовление рамы</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post"><div class="field"><label>Тип рамы</label><select onchange="detected['+i+'].frameName=this.value;renderDetected()">'+opts+'</select></div></div></div>';
   }
   if(x.type==='banner_on_timber'){
     const bannerOpts=(wideFormatSection().products||[]).filter(z=>['banner_290','banner_440','banner_400_cast','banner_510_cast'].includes(z.id)).map(z=>'<option value="'+z.id+'" '+(x.productId===z.id?'selected':'')+'>'+z.name+'</option>').join('');
     const frameOpts=timberFrameTariffs().map(z=>'<option value="'+z.name.replace(/"/g,'&quot;')+'" '+(x.frameName===z.name?'selected':'')+'>'+z.name+' · '+money(z.price)+'/п.м.</option>').join('');
     const chips='<span class="chip">рама '+Math.round(x.frameWmm)+'×'+Math.round(x.frameHmm)+' мм</span><span class="chip auto">баннер '+Math.round(x.bannerWmm)+'×'+Math.round(x.bannerHmm)+' мм</span><span class="chip">+50 мм с каждой стороны</span>';
-    return '<div class="detected-card"><div class="detected-head"><div><b>Баннер на раме из бруска</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post"><div class="field"><label>Баннер</label><select onchange="detected['+i+'].productId=this.value;const p=wideProduct(this.value);detected['+i+'].density=Number((p?.name.match(/(\d+)/)||[])[1]||440);renderDetected()">'+bannerOpts+'</select></div><div class="field"><label>Брусок</label><select onchange="detected['+i+'].frameName=this.value;renderDetected()">'+frameOpts+'</select></div></div><div class="note">В исходном прайсе нет отдельного бруска 40×40: доступны 30×40 и 50×50. Натяжка баннера — 220 ₽/п.м.</div></div>';
+    return '<div class="detected-card"><div class="detected-head"><div><b>Баннер на раме из бруска</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post"><div class="field"><label>Баннер</label><select onchange="detected['+i+'].productId=this.value;const p=wideProduct(this.value);detected['+i+'].density=Number((p?.name.match(/(\d+)/)||[])[1]||440);renderDetected()">'+bannerOpts+'</select></div><div class="field"><label>Брусок</label><select onchange="detected['+i+'].frameName=this.value;renderDetected()">'+frameOpts+'</select></div></div><div class="note">В исходном прайсе нет отдельного бруска 40×40: доступны 30×40 и 50×50. Натяжка баннера — 220 ₽/п.м.</div></div>';
   }
   if(x.type==='brochure'){
     const calc=brochureDigitalCalc(x),paperList=[80,90,130,170,300],papers=paperList.map(p=>'<option value="'+p+'" '+(Number(x.density)===p?'selected':'')+'>'+p+' г/м²</option>').join('');
@@ -1583,7 +1832,7 @@ function renderDetected(){
     if(!calc.error)chips+='<span class="chip auto">'+perItem+' листа A3 / экз.</span>'+(calc.scoreSheets?'<span class="chip auto">биговка '+calc.scoreSheets+' лист.</span>':'')+(calc.lamSheets?'<span class="chip auto">ламинация '+calc.lamSheets+' лист.</span>':'')+'<span class="chip auto">'+money(calc.sale)+'</span>';
     if(x.invalidReason)chips+='<span class="chip warn">'+x.invalidReason+'</span>';
     const title=(x.productKind||'Каталог / брошюра')+' на скобах';
-    return '<div class="detected-card"><div class="detected-head"><div><b>'+title+'</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post">'+
+    return '<div class="detected-card"><div class="detected-head"><div><b>'+title+'</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post">'+
       '<div class="field"><label>Страниц</label><input type="number" min="4" step="4" value="'+x.pages+'" onchange="detected['+i+'].pages=+this.value;detected['+i+'].printSheetsPerItem=Math.ceil(+this.value/brochurePagesPerA3(detected['+i+'].format));detected['+i+'].invalidReason=(detected['+i+'].format===\'A4\'&&+this.value%4!==0)?\'Количество страниц должно быть кратно 4\':\'\';renderDetected()"></div>'+
       '<div class="field"><label>Бумага внутреннего блока</label><select onchange="detected['+i+'].density=+this.value;detected['+i+'].paperKey=this.value;renderDetected()">'+papers+'</select></div>'+
       '<div class="field"><label>Обложка</label><select onchange="detected['+i+'].coverDensity=+this.value;detected['+i+'].coverPaperKey=this.value;renderDetected()">'+coverPapers+'</select></div>'+
@@ -1600,7 +1849,7 @@ function renderDetected(){
     if(x.invalidReason)chips+='<span class="chip warn">'+x.invalidReason+'</span>';
     const cuts=[['none','Без дополнительной резки'],['piece','Поштучная резка +30%'],['A5','Резка на формат A5 +20%'],['A4','Резка на формат A4 +15%']]
       .map(z=>'<option value="'+z[0]+'" '+(x.cutMode===z[0]?'selected':'')+'>'+z[1]+'</option>').join('');
-    return '<div class="detected-card"><div class="detected-head"><div><b>УФ-ДТФ</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div>'+
+    return '<div class="detected-card"><div class="detected-head"><div><b>УФ-ДТФ</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div>'+
       '<div class="chips">'+chips+(rate?'<span class="chip auto">'+money(rate)+'/пог. м</span>':'')+'</div>'+
       '<div class="post"><div class="field"><label>Резка</label><select onchange="detected['+i+'].cutMode=this.value;renderDetected()">'+cuts+'</select></div></div></div>';
   }
@@ -1609,7 +1858,7 @@ function renderDetected(){
     let chips='<span class="chip">'+Math.round(x.wmm)+'×'+Math.round(x.hmm)+' мм</span><span class="chip">'+x.qty+' шт.</span>';
     if(row)chips+='<span class="chip auto">прайсовый размер '+row.name+'</span><span class="chip auto">'+money(x.withFrame?row.total:row.canvas)+'</span>';
     if(x.invalidReason)chips+='<span class="chip warn">'+x.invalidReason+'</span>';
-    return '<div class="detected-card"><div class="detected-head"><div><b>'+(x.withFrame?'Холст на подрамнике':'Печать на холсте')+'</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div>'+
+    return '<div class="detected-card"><div class="detected-head"><div><b>'+(x.withFrame?'Холст на подрамнике':'Печать на холсте')+'</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div>'+
       '<div class="chips">'+chips+'</div><div class="post"><label class="check"><input type="checkbox" '+(x.withFrame?'checked':'')+' onchange="detected['+i+'].withFrame=this.checked;renderDetected()"> Подрамник 16×40 мм</label></div>'+
       '<div class="note">Для нестандартного размера используется ближайший больший размер из прайса.</div></div>';
   }
@@ -1622,7 +1871,7 @@ function renderDetected(){
     const sizeOpts=['90×50','85×55'].map(v=>'<option '+(x.cardSize===v?'selected':'')+'>'+v+'</option>').join('');
     const lamOpts=[['none','Без ламинации'],['soft_touch','Soft Touch · '+money(post.lamination_soft_touch||6.6)+'/шт.'],['matte','Матовая · '+money(post.lamination_matte||5)+'/шт.'],['gloss','Глянцевая · '+money(post.lamination_gloss||4.4)+'/шт.']]
       .map(z=>'<option value="'+z[0]+'" '+(x.lamination===z[0]?'selected':'')+'>'+z[1]+'</option>').join('');
-    return '<div class="detected-card"><div class="detected-head"><div><b>Визитки</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post">'+
+    return '<div class="detected-card"><div class="detected-head"><div><b>Визитки</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post">'+
       '<div class="field"><label>Вариант расчёта</label><select onchange="detected['+i+'].mode=this.value;renderDetected()">'+modeOpts+'</select></div>'+
       '<div class="field"><label>Размер</label><select onchange="detected['+i+'].cardSize=this.value;renderDetected()">'+sizeOpts+'</select></div>'+
       '<div class="field"><label>Красочность</label><select onchange="detected['+i+'].color=this.value;renderDetected()"><option '+(x.color==='4+0'?'selected':'')+'>4+0</option><option '+(x.color==='4+4'?'selected':'')+'>4+4</option></select></div>'+
@@ -1632,17 +1881,17 @@ function renderDetected(){
   }
   if(x.type==='mug'){
     const unit=simpleTierUnit(mugsSection().tiers,x.qty),raw=(unit||0)*x.qty,min=Number(mugsSection().minimum_order_rub||0);
-    return '<div class="detected-card"><div class="detected-head"><div><b>Кружка с фото / сублимация</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips"><span class="chip">'+x.qty+' шт.</span><span class="chip auto">'+(unit?money(unit)+'/шт. · '+money(raw)+(min&&raw<min?' · рек. минимум '+money(min):''):'нет тарифа')+'</span></div></div>';
+    return '<div class="detected-card"><div class="detected-head"><div><b>Кружка с фото / сублимация</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips"><span class="chip">'+x.qty+' шт.</span><span class="chip auto">'+(unit?money(unit)+'/шт. · '+money(raw)+(min&&raw<min?' · рек. минимум '+money(min):''):'нет тарифа')+'</span></div></div>';
   }
   if(x.type==='badge_round'){
     const unit=simpleTierUnit(badgesSection().tiers,x.qty),raw=(unit||0)*x.qty,min=Number(badgesSection().minimum_order_rub||0);
-    return '<div class="detected-card"><div class="detected-head"><div><b>Значки</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips"><span class="chip">'+x.qty+' шт.</span><span class="chip">Ø '+(badgesSection().badge_mm||55)+' мм</span><span class="chip auto">'+(unit?money(unit)+'/шт. · '+money(raw)+(min&&raw<min?' · рек. минимум '+money(min):''):'нет тарифа')+'</span></div></div>';
+    return '<div class="detected-card"><div class="detected-head"><div><b>Значки</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips"><span class="chip">'+x.qty+' шт.</span><span class="chip">Ø '+(badgesSection().badge_mm||55)+' мм</span><span class="chip auto">'+(unit?money(unit)+'/шт. · '+money(raw)+(min&&raw<min?' · рек. минимум '+money(min):''):'нет тарифа')+'</span></div></div>';
   }
   if(x.type==='frame_mount'){
     const rate=Number((installationSection().mounting||[]).find(z=>/рамной конструкции из профтрубы/i.test(z.name||''))?.price||220);
     const minimum=Number((installationSection().mounting||[]).find(z=>/Минимальный монтаж\/демонтаж/i.test(z.name||''))?.price||5000);
     const raw=x.area*rate*x.qty;
-    return '<div class="detected-card"><div class="detected-head"><div><b>Монтаж рамной конструкции из профтрубы</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips"><span class="chip">'+Math.round(x.wmm)+'×'+Math.round(x.hmm)+' мм</span><span class="chip">'+x.area.toFixed(2)+' м²</span><span class="chip auto">'+money(raw)+(minimum&&raw<minimum?' · рек. минимум '+money(minimum):'')+'</span></div></div>';
+    return '<div class="detected-card"><div class="detected-head"><div><b>Монтаж рамной конструкции из профтрубы</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips"><span class="chip">'+Math.round(x.wmm)+'×'+Math.round(x.hmm)+' мм</span><span class="chip">'+x.area.toFixed(2)+' м²</span><span class="chip auto">'+money(raw)+(minimum&&raw<minimum?' · рек. минимум '+money(minimum):'')+'</span></div></div>';
   }
 
   if(x.type==='design_banner'){
@@ -1650,7 +1899,7 @@ function renderDetected(){
     const textOnly=(designSection().items||[]).find(z=>/баннера: текст/i.test(z.name||''))?.price||590;
     const chips='<span class="chip">'+x.qty+' шт.</span>'+(x.designVariant?'<span class="chip auto">'+(x.designVariant==='full'?'картинки + текст + лого':'только текст / текст на авто')+'</span>':'<span class="chip warn">выберите вид дизайна</span>');
     const opts='<option value="" '+(!x.designVariant?'selected':'')+'>Выберите</option><option value="full" '+(x.designVariant==='full'?'selected':'')+'>Картинки + текст + лого — '+money(full)+'</option><option value="text" '+(x.designVariant==='text'?'selected':'')+'>Только текст / текст на авто — '+money(textOnly)+'</option>';
-    return '<div class="detected-card"><div class="detected-head"><div><b>Дизайн баннера</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post"><div class="field"><label>Вид дизайна</label><select onchange="detected['+i+'].designVariant=this.value;renderDetected()">'+opts+'</select></div></div></div>';
+    return '<div class="detected-card"><div class="detected-head"><div><b>Дизайн баннера</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post"><div class="field"><label>Вид дизайна</label><select onchange="detected['+i+'].designVariant=this.value;renderDetected()">'+opts+'</select></div></div></div>';
   }
 
  if(x.type==='duplication'){
@@ -1662,7 +1911,7 @@ function renderDetected(){
     if(x.invalidReason)chips+='<span class="chip warn">'+x.invalidReason+'</span>';
     const paperOpts=['Снегурочка 80','Газетная 48','Архангельск 60-65','80 г рулон','Офсетная 160','Ватман'].map(v=>'<option '+(x.paper===v?'selected':'')+'>'+v+'</option>').join('');
     const fmtOpts=['A3','A4','A5','A6','A7'].map(v=>'<option value="'+v+'" '+(x.finishedFormat===v?'selected':'')+'>'+v+'</option>').join('')+'<option value="" '+(!x.finishedFormat?'selected':'')+'>Свой размер</option>';
-    return '<div class="detected-card"><div class="detected-head"><div><b>ЧБ тиражирование</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post">'+
+    return '<div class="detected-card"><div class="detected-head"><div><b>ЧБ тиражирование</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post">'+
       '<div class="field"><label>Готовый формат</label><select onchange="detected['+i+'].finishedFormat=this.value;if(this.value&&formatsMM[this.value]){detected['+i+'].wmm=formatsMM[this.value][0];detected['+i+'].hmm=formatsMM[this.value][1];detected['+i+'].w=detected['+i+'].wmm/1000;detected['+i+'].h=detected['+i+'].hmm/1000}renderDetected()">'+fmtOpts+'</select></div>'+
       (!x.finishedFormat?'<div class="field"><label>Ширина, мм</label><input type="number" min="1" value="'+(x.wmm||'')+'" onchange="detected['+i+'].wmm=+this.value;detected['+i+'].w=+this.value/1000;renderDetected()"></div><div class="field"><label>Высота, мм</label><input type="number" min="1" value="'+(x.hmm||'')+'" onchange="detected['+i+'].hmm=+this.value;detected['+i+'].h=+this.value/1000;renderDetected()"></div>':'')+
       '<div class="field"><label>Печатный лист</label><select onchange="detected['+i+'].printSheet=this.value;renderDetected()"><option value="A3" '+(x.printSheet==='A3'?'selected':'')+'>A3 · обычно</option><option value="A4" '+(x.printSheet==='A4'?'selected':'')+'>A4</option></select></div>'+
@@ -1676,7 +1925,7 @@ function renderDetected(){
     let chips='<span class="chip">'+x.format+'</span><span class="chip">'+x.leaves+' листов</span><span class="chip">'+x.qty+' шт.</span><span class="chip">'+(x.sides===2?'ЧБ 1+1':'ЧБ 1+0')+'</span>';
     if(x.numbering)chips+='<span class="chip auto">нумерация</span>';if(x.stitching)chips+='<span class="chip auto">прошивка</span>';if(x.coverStickerMentioned)chips+='<span class="chip">наклейка — отдельная позиция</span>';
     if(x.invalidReason)chips+='<span class="chip warn">'+x.invalidReason+'</span>';
-    return '<div class="detected-card"><div class="detected-head"><div><b>Журнал · тиражирование + переплёт</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post">'+
+    return '<div class="detected-card"><div class="detected-head"><div><b>Журнал · тиражирование + переплёт</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post">'+
       '<div class="field"><label>Формат журнала</label><select onchange="detected['+i+'].format=this.value;if(this.value===\'A3\')detected['+i+'].printSheet=\'A3\';renderDetected()"><option '+(x.format==='A4'?'selected':'')+'>A4</option><option '+(x.format==='A3'?'selected':'')+'>A3</option></select></div>'+
       '<div class="field"><label>Печатный лист</label><select onchange="detected['+i+'].printSheet=this.value;renderDetected()"><option '+(x.printSheet==='A3'?'selected':'')+'>A3</option><option '+(x.printSheet==='A4'?'selected':'')+' '+(x.format==='A3'?'disabled':'')+'>A4</option></select></div>'+
       '<div class="field"><label>Бумага</label><select onchange="detected['+i+'].paper=this.value;renderDetected()">'+papers+'</select></div>'+
@@ -1695,7 +1944,7 @@ function renderDetected(){
     if(x.staples)chips+='<span class="chip auto">'+x.staples+' скоб.</span>';
     if(x.glued)chips+='<span class="chip warn">вклейка: тариф не задан</span>';
     if(x.invalidReason)chips+='<span class="chip warn">'+x.invalidReason+'</span>';
-    return '<div class="detected-card"><div class="detected-head"><div><b>'+title+'</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post">'+
+    return '<div class="detected-card"><div class="detected-head"><div><b>'+title+'</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post">'+
       '<div class="field"><label>Внутренних листов / изделие</label><input type="number" min="0" value="'+(x.innerLeaves||0)+'" onchange="detected['+i+'].innerLeaves=+this.value;renderDetected()"></div>'+
       '<div class="field"><label>Формат внутренних листов</label><select onchange="detected['+i+'].innerFormat=this.value;renderDetected()">'+['A4','A5','A6','A7'].map(v=>'<option '+(x.innerFormat===v?'selected':'')+'>'+v+'</option>').join('')+'</select></div>'+
       '<div class="field"><label>Печать внутренних листов</label><select onchange="detected['+i+'].innerColor=this.value;renderDetected()"><option value="bw" '+(x.innerColor==='bw'?'selected':'')+'>ЧБ</option><option value="color" '+(x.innerColor==='color'?'selected':'')+'>Цветная</option></select></div>'+
@@ -1712,7 +1961,7 @@ function renderDetected(){
     if(x.numbering)chips+='<span class="chip auto">нумерация</span>';
     if(x.invalidReason)chips+='<span class="chip warn">'+x.invalidReason+'</span>';
     const blockOpts=[50,100].map(v=>'<option value="'+v+'" '+(x.blockSize===v?'selected':'')+'>'+v+' комплектов</option>').join('');
-    return '<div class="detected-card"><div class="detected-head"><div><b>БСО / самокопирующиеся бланки</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post">'+
+    return '<div class="detected-card"><div class="detected-head"><div><b>БСО / самокопирующиеся бланки</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post">'+
       '<label class="check"><input type="checkbox" '+(x.glue?'checked':'')+' onchange="detected['+i+'].glue=this.checked;renderDetected()"> Склейка в блок</label>'+
       '<div class="field"><label>Комплектов в блоке</label><select onchange="detected['+i+'].blockSize=+this.value;renderDetected()">'+blockOpts+'</select></div>'+
       '<label class="check"><input type="checkbox" '+(x.numbering?'checked':'')+' onchange="detected['+i+'].numbering=this.checked;renderDetected()"> Нумерация</label>'+
@@ -1726,7 +1975,7 @@ function renderDetected(){
     let chips='<span class="chip">'+x.material+'</span><span class="chip">без печати</span>';
     chips+='<span class="chip">'+(x.perM2?'цена за 1 м²':area.toFixed(3)+' м²')+'</span>';
     if(x.invalidReason)chips+='<span class="chip warn">'+x.invalidReason+'</span>';
-    return '<div class="detected-card"><div class="detected-head"><div><b>'+x.material+' · без печати</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="note" style="margin-top:10px">Себестоимость '+money(x.materialCost)+'/м² × '+mult+' = <b>'+money(pricePerM2)+'/м²</b></div></div>';
+    return '<div class="detected-card"><div class="detected-head"><div><b>'+x.material+' · без печати</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="note" style="margin-top:10px">Себестоимость '+money(x.materialCost)+'/м² × '+mult+' = <b>'+money(pricePerM2)+'/м²</b></div></div>';
   }
 
   if(x.type==='raw_sign_material'){
@@ -1775,7 +2024,7 @@ function renderDetected(){
       '<div class="field"><label>Формат кармана</label><select onchange="detected['+i+'].pocketFormat=this.value;renderDetected()">'+['A6','A5','A4','A3','A2','A1'].map(v=>'<option '+(x.pocketFormat===v?'selected':'')+'>'+v+'</option>').join('')+'</select></div>'+
       '<div class="field"><label>Карманы, шт.</label><input type="number" min="0" step="1" value="'+(x.pocketCount||0)+'" onchange="detected['+i+'].pocketCount=Math.max(0,Math.floor(+this.value||0));renderDetected()"></div>'
     ):'';
-    return '<div class="detected-card"><div class="detected-head"><div><b>'+(x.isStand?'Стенд · расчёт как табличка':'Табличка · единый расчёт')+'</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post">'+
+    return '<div class="detected-card"><div class="detected-head"><div><b>'+(x.isStand?'Стенд · расчёт как табличка':'Табличка · единый расчёт')+'</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post">'+
       '<div class="field"><label>Способ печати</label><select onchange=\''+switchMethod+'\'>'+methods+'</select></div>'+
       (variants.length?'<div class="field"><label>Вариант печати</label><select onchange="detected['+i+'].technology=this.value;signPlateInputChange('+i+')">'+techOpts+'</select></div>':'')+
       '<div class="field"><label>Материал</label><select onchange=\''+switchMaterial+'\'>'+mats+'</select></div>'+
@@ -1791,7 +2040,7 @@ function renderDetected(){
   if(x.type==='interior_flex'){
     const prod=interiorProductByName(/печать на флексе/),area=x.w*x.h*x.qty,rate=Number(prod?.price||950);
     const chips='<span class="chip">'+Math.round(x.wmm)+'×'+Math.round(x.hmm)+' мм</span><span class="chip">'+x.qty+' шт.</span><span class="chip auto">'+area.toFixed(4)+' м² × '+money(rate)+'/м²</span>'+(x.invalidReason?'<span class="chip warn">'+x.invalidReason+'</span>':'');
-    return '<div class="detected-card"><div class="detected-head"><div><b>Печать на флексе</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div></div>';
+    return '<div class="detected-card"><div class="detected-head"><div><b>Печать на флексе</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div></div>';
   }
 
   if(x.type==='apparel_application'){
@@ -1800,13 +2049,13 @@ function renderDetected(){
     let chips='<span class="chip">'+Math.round(x.wmm)+'×'+Math.round(x.hmm)+' мм</span><span class="chip">'+x.qty+' шт.</span>'+(fmt?'<span class="chip auto">тарифный формат '+fmt+'</span>':'<span class="chip warn">размер больше A3</span>');
     if(!x.method)chips+='<span class="chip warn">выберите технологию</span>';
     if(x.invalidReason)chips+='<span class="chip warn">'+x.invalidReason+'</span>';
-    return '<div class="detected-card"><div class="detected-head"><div><b>'+(x.method==='flex'?'Флекс · резка + нанесение':'Нанесение на футболку')+'</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post"><div class="field"><label>Технология</label><select onchange="detected['+i+'].method=this.value;renderDetected()">'+opts+'</select></div></div>'+(x.flexCutMention?'<div class="note">В прайсе флекс указан как единая операция: плоттерная резка плёнки + термоперенос на изделие.</div>':'')+'</div>';
+    return '<div class="detected-card"><div class="detected-head"><div><b>'+(x.method==='flex'?'Флекс · резка + нанесение':'Нанесение на футболку')+'</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post"><div class="field"><label>Технология</label><select onchange="detected['+i+'].method=this.value;renderDetected()">'+opts+'</select></div></div>'+(x.flexCutMention?'<div class="note">В прайсе флекс указан как единая операция: плоттерная резка плёнки + термоперенос на изделие.</div>':'')+'</div>';
   }
 
   if(x.type==='laser_cut'){
     const mats=(laserSection().prices_per_m||[]).map(p=>'<option value="'+p.material.replace(/"/g,'&quot;')+'" '+(x.material===p.material?'selected':'')+'>'+p.material+' · '+money(p.price)+'/п.м.</option>').join('');
     let chips='<span class="chip">'+(x.meters?x.meters.toFixed(2)+' п.м.':'метраж не указан')+'</span>'+(x.material?'<span class="chip">'+x.material+'</span>':'')+(x.invalidReason?'<span class="chip warn">'+x.invalidReason+'</span>':'');
-    return '<div class="detected-card"><div class="detected-head"><div><b>Лазерная резка</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post"><div class="field"><label>Погонные метры</label><input type="number" min="0" step="0.01" value="'+(x.meters||0)+'" onchange="detected['+i+'].meters=+this.value;renderDetected()"></div><div class="field"><label>Материал / толщина</label><select onchange="detected['+i+'].material=this.value;detected['+i+'].invalidReason=this.value?\'\':\'Укажите материал для лазерной резки\';renderDetected()"><option value="">Выберите</option>'+mats+'</select></div></div></div>';
+    return '<div class="detected-card"><div class="detected-head"><div><b>Лазерная резка</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post"><div class="field"><label>Погонные метры</label><input type="number" min="0" step="0.01" value="'+(x.meters||0)+'" onchange="detected['+i+'].meters=+this.value;renderDetected()"></div><div class="field"><label>Материал / толщина</label><select onchange="detected['+i+'].material=this.value;detected['+i+'].invalidReason=this.value?\'\':\'Укажите материал для лазерной резки\';renderDetected()"><option value="">Выберите</option>'+mats+'</select></div></div></div>';
   }
 
   if(x.type==='milling'){
@@ -1817,7 +2066,7 @@ function renderDetected(){
     if(x.bendCount)chips+='<span class="chip auto">загиб на струне '+x.bendCount+' шт.</span>';
     if(x.bendCount&&!x.bendUnitPrice)chips+='<span class="chip warn">цена загиба не найдена в прайсе</span>';
     if(x.invalidReason)chips+='<span class="chip warn">'+x.invalidReason+'</span>';
-    return '<div class="detected-card"><div class="detected-head"><div><b>Фрезеровка + материал</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post">'+
+    return '<div class="detected-card"><div class="detected-head"><div><b>Фрезеровка + материал</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post">'+
       '<div class="field"><label>Погонные метры</label><input type="number" min="0" step="0.01" value="'+(x.meters||0)+'" onchange="detected['+i+'].meters=+this.value;renderDetected()"></div>'+
       '<div class="field"><label>Материал фрезеровки</label><select onchange="detected['+i+'].material=this.value;renderDetected()"><option value="">Выберите</option>'+mmats+'</select></div>'+
       '<label class="check"><input type="checkbox" '+(x.includeMaterial?'checked':'')+' onchange="detected['+i+'].includeMaterial=this.checked;renderDetected()"> Добавить стоимость материала</label>'+
@@ -1829,7 +2078,7 @@ function renderDetected(){
   if(x.type==='quarter_calendar'){
     const tier=quarterCalendarTier(x.qty);
     const chips='<span class="chip">'+x.qty+' шт.</span>'+(tier?'<span class="chip auto">'+tier.label+' · '+money(tier.unit)+' / шт.</span>':'');
-    return '<div class="detected-card"><div class="detected-head"><div><b>Календарь трёхблочный со стандартной сеткой</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div></div>';
+    return '<div class="detected-card"><div class="detected-head"><div><b>Календарь трёхблочный со стандартной сеткой</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div></div>';
   }
 
   if(x.type==='poly'){
@@ -1860,12 +2109,12 @@ function renderDetected(){
     '<div class="field"><label>Красочность</label><select onchange="detected['+i+'].color=this.value;renderDetected()">'+colorOpts+'</select></div>'+
     '<div class="field"><label>Бумага / материал</label><select onchange="detected['+i+'].paperKey=this.value;if(/^\\d+$/.test(this.value))detected['+i+'].density=+this.value;renderDetected()">'+paperOpts+'</select></div></div>';
     if(tech==='digital')controls+=digitalPostUI(i,x);
-    return '<div class="detected-card"><div class="detected-head"><div><b>'+(x.productKind||'Полиграфия')+'</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div>'+controls+'</div>';
+    return '<div class="detected-card"><div class="detected-head"><div><b>'+(x.productKind||'Полиграфия')+'</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div>'+controls+'</div>';
   }
 
   if(x.type==='poster'){
     let chips='<span class="chip">'+x.wmm.toFixed(0)+'×'+x.hmm.toFixed(0)+' мм</span><span class="chip">'+x.dpi+' dpi</span><span class="chip">'+x.qty+' шт.</span>';
-    return '<div class="detected-card"><div class="detected-head"><div><b>Постерная бумага</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post"><label class="check"><input type="checkbox" '+(x.edgeCut?'checked':'')+' onchange="detected['+i+'].edgeCut=this.checked"> Резка в край</label><label class="check"><input type="checkbox" '+(x.laminate?'checked':'')+' onchange="detected['+i+'].laminate=this.checked"> Ламинация широкоформатная</label></div></div>';
+    return '<div class="detected-card"><div class="detected-head"><div><b>Постерная бумага</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post"><label class="check"><input type="checkbox" '+(x.edgeCut?'checked':'')+' onchange="detected['+i+'].edgeCut=this.checked"> Резка в край</label><label class="check"><input type="checkbox" '+(x.laminate?'checked':'')+' onchange="detected['+i+'].laminate=this.checked"> Ламинация широкоформатная</label></div></div>';
   }
 
   if(x.type==='offset_sticker'){
@@ -1874,7 +2123,7 @@ function renderDetected(){
     if(match.row)chips+='<span class="chip '+(match.price!=null?'auto':'warn')+'">ближайший размер: '+match.row.name+'</span>';
     if(!x.qty||x.qty<(sec.minimum_qty||500))chips+='<span class="chip warn">минимальный тираж '+(sec.minimum_qty||500)+' шт.</span>';
     else if(match.price==null)chips+='<span class="chip warn">для этого тиража нет готовой цены</span>';
-    return '<div class="detected-card"><div class="detected-head"><div><b>Наклейки на бумажной самоклейке — офсет</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div></div>';
+    return '<div class="detected-card"><div class="detected-head"><div><b>Наклейки на бумажной самоклейке — офсет</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div></div>';
   }
 
   if(x.type==='offset'){
@@ -1885,12 +2134,12 @@ function renderDetected(){
     const tirageOpts=['<option value="0">Укажите тираж</option>'].concat(offsetTirages.map(q=>'<option value="'+q+'" '+(x.qty===q?'selected':'')+'>'+q.toLocaleString('ru-RU')+'</option>')).join('');
     const paperOpts=[90,105,115,120,130,157,170,180,200,250,300].map(p=>'<option value="'+p+'" '+(x.density===p?'selected':'')+'>'+p+' гр.</option>').join('');
     const fmtOpts=['A3','A4','A5','A6'].map(f=>'<option '+(x.format===f?'selected':'')+'>'+f+'</option>').join('');
-    return '<div class="detected-card"><div class="detected-head"><div><b>Листовка — офсет</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post"><div class="field"><label>Формат</label><select onchange="detected['+i+'].format=this.value">'+fmtOpts+'</select></div><div class="field"><label>Красочность</label><select onchange="detected['+i+'].color=this.value"><option '+(x.color==='4+0'?'selected':'')+'>4+0</option><option '+(x.color==='4+4'?'selected':'')+'>4+4</option></select></div><div class="field"><label>Бумага</label><select onchange="detected['+i+'].density=+this.value;renderDetected()">'+paperOpts+'</select></div><div class="field"><label>Тираж</label><select onchange="detected['+i+'].qty=+this.value">'+tirageOpts+'</select></div></div></div>';
+    return '<div class="detected-card"><div class="detected-head"><div><b>Листовка — офсет</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post"><div class="field"><label>Формат</label><select onchange="detected['+i+'].format=this.value">'+fmtOpts+'</select></div><div class="field"><label>Красочность</label><select onchange="detected['+i+'].color=this.value"><option '+(x.color==='4+0'?'selected':'')+'>4+0</option><option '+(x.color==='4+4'?'selected':'')+'>4+4</option></select></div><div class="field"><label>Бумага</label><select onchange="detected['+i+'].density=+this.value;renderDetected()">'+paperOpts+'</select></div><div class="field"><label>Тираж</label><select onchange="detected['+i+'].qty=+this.value">'+tirageOpts+'</select></div></div></div>';
   }
 
   const prodLabel=x.type==='film'?(wideProduct(x.productId)?.name||'Плёнка'):'';
   const name=x.type==='banner'?'Баннер '+(x.density||'')+' гр.':prodLabel+' · '+(x.uv?'УФ CMYK':(x.dpi||'')+' dpi');
-  if(x.invalidReason)return '<div class="detected-card"><div class="detected-head"><div><b>'+name+'</b><small style="display:block">Распознано из: '+x.source+'</small><div class="chips"><span class="chip warn">'+x.invalidReason+'</span></div></div><button class="flagbtn" onclick="openDetectedError('+i+')">⚑ Сообщить об ошибке</button></div></div>';
+  if(x.invalidReason)return '<div class="detected-card"><div class="detected-head"><div><b>'+name+'</b><small style="display:block">Распознано из: '+sourceHtml+'</small><div class="chips"><span class="chip warn">'+x.invalidReason+'</span></div></div><button class="flagbtn" onclick="openDetectedError('+i+')">⚑ Сообщить об ошибке</button></div></div>';
   const layout=x.type==='banner'&&!x.sizes?bannerLayout(x.w,x.h):null;
   let chips=x.sizes?'<span class="chip">Общие параметры для всех размеров</span>':'<span class="chip">'+x.w.toFixed(3)+' × '+x.h.toFixed(3)+' м</span><span class="chip">'+x.qty+' шт.</span>';
   if(x.density)chips+='<span class="chip">'+x.density+' гр.</span>';if(x.uv)chips+='<span class="chip auto">УФ CMYK</span>';else if(x.dpi)chips+='<span class="chip">'+x.dpi+' dpi</span>';
@@ -1904,7 +2153,7 @@ function renderDetected(){
    post='<div class="post"><div class="field"><label>Ламинация</label><select onchange="detected['+i+'].lamination=this.value"><option value="none">Нет</option><option value="gloss" '+(lam==='gloss'?'selected':'')+'>Глянец</option><option value="matte" '+(lam==='matte'?'selected':'')+'>Матовая</option></select></div><label class="check"><input type="checkbox" '+(x.edgeCut?'checked':'')+' onchange="detected['+i+'].edgeCut=this.checked"> Резка в край</label><label class="check"><input type="checkbox" '+(x.contour?'checked':'')+' onchange="detected['+i+'].contour=this.checked"> Контурная резка</label></div>';
   }
   if(x.type==='film')post+='<div class="post">'+filmWorkUI(i,x)+'</div>';
-  return '<div class="detected-card"><div class="detected-head"><div><b>'+name+'</b><small style="display:block">Распознано из: '+x.source+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div>'+(x.sizes?detectedSizesUI(x):'')+'<div class="chips">'+chips+'</div>'+post+'</div>';
+  return '<div class="detected-card"><div class="detected-head"><div><b>'+name+'</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div>'+(x.sizes?detectedSizesUI(x):'')+'<div class="chips">'+chips+'</div>'+post+'</div>';
  }).join('');
 }
 function addDetected(i){
