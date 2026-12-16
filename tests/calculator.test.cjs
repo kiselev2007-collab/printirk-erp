@@ -55,10 +55,9 @@ test('quick specification: choose banner stock and print quality beside the text
  assert.equal(order.value.split('\n')[0],'Плёнка 720 dpi, 500×600 мм, 1 шт.');
  assert.equal(order.value.split('\n')[1],'баннер, 300 г, 240 dpi, люверсы по углам');
  assert.doesNotMatch(e.get('quickSuggestions').innerHTML,/люверсы через/);
- choose('Размеры и тираж');
- assert.equal(e.get('quickSpecDetails').open,true);
- e.get('quickWidth').value='2100';e.get('quickHeight').value='2000';e.get('quickQty').value='2';
- await c.run('applyQuickSpec({preventDefault(){}})');
+ assert.doesNotMatch(e.get('quickSuggestions').innerHTML,/Размеры и тираж/);
+ order.value+=', 2100×2000 мм, 2 шт.';
+ await c.run('recognize()');
  const items=JSON.parse(c.run('JSON.stringify(detected)'));
  assert.deepEqual(items.map(x=>[x.type,x.qty]),[['film',1],['banner',2]]);
  assert.deepEqual([items[1].productId,items[1].grommetCount],['banner_290',4]);
@@ -67,14 +66,14 @@ test('quick specification: choose banner stock and print quality beside the text
  assert.ok(item.price>0);
 });
 
-test('quick specification: fill from the active line and keep explicit postprocessing',async()=>{
+test('quick specification: inline suggestions preserve typed dimensions and postprocessing',async()=>{
  const c=await calculator();const e=c.elements,order=e.get('orderText');
  order.value='Баннер 440, 2×3 м, без люверсов';
  c.run('refreshQuickSpec()');
- assert.deepEqual(['quickMaterial','quickWidth','quickHeight'].map(key=>e.get(key).value),['440 г','2000','3000']);
- assert.equal(e.get('quickMaterial').readOnly,true);
- e.get('quickQty').value='3';
- await c.run('applyQuickSpec({preventDefault(){}})');
+ assert.match(e.get('quickSuggestions').innerHTML,/240 dpi/);
+ c.run('chooseQuickCompletion(0)');
+ order.value+=', 3 шт.';
+ await c.run('recognize()');
  assert.match(order.value,/Баннер 440 г, 2×3 м, без люверсов/);
  const x=JSON.parse(c.run('JSON.stringify(detected[0])'));
  assert.equal(x.qty,3);
@@ -85,30 +84,26 @@ test('quick specification: incomplete signs and multi-size lines stay unchanged'
  const c=await calculator();const e=c.elements,order=e.get('orderText');
  order.value='Табличка ПВХ 3 мм 500×700 мм';
  c.run('refreshQuickSpec()');
- c.run('applyQuickSpec({preventDefault(){}})');
  assert.equal(order.value,'Табличка ПВХ 3 мм 500×700 мм');
- assert.match(e.get('quickSpecStatus').textContent,/способ печати/);
- e.get('quickPrinting').value='прямая УФ-печать CMYK';
- await c.run('applyQuickSpec({preventDefault(){}})');
+ assert.match(e.get('quickSuggestions').innerHTML,/прямая УФ-печать CMYK/);
+ c.run('chooseQuickCompletion(0)');
+ await c.run('recognize()');
  const x=JSON.parse(c.run('JSON.stringify(detected[0])'));
  assert.deepEqual([x.type,x.material,x.technology,x.wmm,x.hmm],['sign_plate','Пластик 3 мм','uv_standard',500,700]);
  order.value='Плёнка 720 dpi 500×600 мм 1 шт. 500×700 мм 2 шт.';
  order.setSelectionRange(order.value.length,order.value.length);
  c.run('refreshQuickSpec()');
- assert.equal(e.get('quickApply').disabled,true);
  assert.equal(e.get('quickSuggestions').hidden,true);
 });
 
-test('quick specification: poster and digital templates pass through the existing calculator',async()=>{
- const c=await calculator();const e=c.elements,order=e.get('orderText');
- e.get('quickKind').value='poster';c.run('refreshQuickSpec(true)');
- e.get('quickWidth').value='1200';e.get('quickHeight').value='840';
- await c.run('applyQuickSpec({preventDefault(){}})');
- assert.equal(JSON.parse(c.run('JSON.stringify(detected[0])')).dpi,1440);
+test('quick specification: poster and digital input works without a separate form',async()=>{
+ const html=fs.readFileSync(process.env.CALCULATOR_HTML||path.join(root,'index.html'),'utf8');
+ assert.doesNotMatch(html,/quickSpecDetails|quickSpecForm|Размеры и параметры по полям|Размеры и тираж|Подставить в ТЗ/);
+ const c=await calculator();
+ const [poster]=await c.recognize('Постер 1200×840 мм 1440 dpi');
+ assert.equal(poster.dpi,1440);
  assert.ok(c.addAll()[0].price>0);
- order.value='Печать А6 на кальке';order.setSelectionRange(order.value.length,order.value.length);
- c.run('refreshQuickSpec()');e.get('quickQty').value='50';
- await c.run('applyQuickSpec({preventDefault(){}})');
+ await c.recognize('Печать А6 на кальке 4+0, 50 шт.');
  assert.equal(c.addAll().at(-1).price,754);
 });
 
