@@ -1066,7 +1066,17 @@ function parseLine(line){
  if(designIntent(t))return parseDesign(line,t);
  const edition=parseEdition(line,t);
  if(edition)return edition;
- if(/воблер|визитниц|термотрансфер[а-я]*\s+этикет|^флаг(?:и|ов|а|\s|$)|неонов[а-я]*\s+вывеск|цифров[а-я]*\s+упаковк/.test(t))
+ const manual=invalidReason=>({type:'manual',source:line,invalidReason});
+ const badge=t.match(/знач(?:к|ок)[а-я]*\s*(?:[øдd]\s*)?(\d+)\s*мм/);
+ if(badge&&Number(badge[1])!==badgesSection().badge_mm)return manual('В прайсе значок Ø55 мм. Уточните диаметр.');
+ if(/накле[а-я]*\s+на\s+(?:авто|машин)|оклейк[а-я]*\s+авто/.test(t))
+   return manual('Выберите тариф оклейки авто по 1.7. Плёнка и монтаж рассчитываются отдельно.');
+ if(/бумажн[а-я]*\s+этикет|этикет[а-я]*\s+бумажн/.test(t)&&!/самокле|цифр/.test(t))
+   return manual('Уточните технологию. Для бумажных этикеток на Romayor действует отдельный прайс.');
+ if(/термотрансфер[а-я]*\s+этикет|этикет[а-я]*\s+термотрансфер/.test(t))
+   return manual('Термотрансферные этикетки · стандарт 29×19 мм от 1000 шт. Уточните стоимость по прайсу.');
+
+ if(/воблер|визитниц|^флаг(?:и|ов|а|\s|$)|неонов[а-я]*\s+вывеск|цифров[а-я]*\s+упаковк/.test(t))
    return {type:'manual',source:line,invalidReason:/воблер/.test(t)?'В прайсе 4.2 ошибка формулы. Согласуйте стоимость воблеров.':'Требуется проверка актуальной цены у менеджера.'};
  const standalone=/карман/.test(t)&&specialPocket(t)&&!/стенд|таблич|шильд|банн?ер/.test(t);
  if(standalone)return {source:line,type:'pockets',qty:1,basis:'total',pockets:pocketParts(t),extras:[]};
