@@ -12,7 +12,7 @@ async function calculator(){
   const elements=new Map(),alerts=[];
   const element=id=>{
     if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',textContent:'',style:{removeProperty(){}},removeAttribute(){},dataset:{},
-      classList:{add(){},remove(){}},setAttribute(){},addEventListener(){},scrollIntoView(){},focus(){},
+      classList:{add(){},remove(){}},setAttribute(){},listeners:{},addEventListener(name,fn){this.listeners[name]=fn},scrollIntoView(){},focus(){},
       setSelectionRange(start,end){this.selectionStart=start;this.selectionEnd=end;}});
     return elements.get(id);
   };
@@ -754,4 +754,28 @@ test('sticker shortcuts and count recognition never read the diameter or colour 
  }
  await c.recognize('Макет наклейки');
  assert.equal(c.run('liveQuote(detected[0]).price'),990);
+});
+
+test('offset sticker run survives bubbling input before the select change handler',async()=>{
+ const c=await calculator();
+ await c.recognize('Круглые наклейки 50 мм на бумаге офсет 750 шт');
+ const root=c.elements.get('detected'),select=c.elements.get('sticker-run-0');
+ const handler=root.innerHTML.match(/id="sticker-run-0" onchange="([^"]+)"/)[1];
+ const card={};
+ root.children=[card];
+ select.tagName='SELECT';
+ select.closest=()=>card;
+ let html=select.innerHTML;
+ Object.defineProperty(select,'innerHTML',{get(){return html},set(v){
+   html=v;
+   this.value=v.match(/value="(\d+)" selected/)?.[1]||'';
+ }});
+ for(const [qty,total] of [[500,1499],[1000,2690]]){
+   select.value=String(qty);
+   root.listeners.input({type:'input',target:select});
+   assert.equal(select.value,String(qty));
+   c.run("(function(){"+handler+"}).call(document.getElementById('sticker-run-0'))");
+   assert.equal(c.run('liveQuote(detected[0]).price'),total);
+   assert.equal(c.elements.get('add-0').disabled,false);
+ }
 });
