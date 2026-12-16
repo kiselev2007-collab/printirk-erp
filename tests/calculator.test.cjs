@@ -11,7 +11,7 @@ async function calculator(){
   new vm.Script(script); // Compile the complete page, including the independent sign calculator.
   const elements=new Map(),alerts=[];
   const element=id=>{
-    if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',textContent:'',style:{},dataset:{},
+    if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',textContent:'',style:{removeProperty(){}},removeAttribute(){},dataset:{},
       classList:{add(){},remove(){}},setAttribute(){},addEventListener(){},scrollIntoView(){},focus(){},
       setSelectionRange(start,end){this.selectionStart=start;this.selectionEnd=end;}});
     return elements.get(id);
@@ -474,4 +474,80 @@ test('sheet-format suggestions offer colour choices, explicit dpi and large post
    assert.deepEqual([x.type,x.dpi],['poster',720]);
    assert.ok(c.run('liveQuote(detected[0]).price')>0);
  }
+});
+
+test('mixed stand: A4×8, A3×1 and two business card pockets require a material',async()=>{
+ const c=await calculator();
+ const [x]=await c.recognize('Стенд 135х90 см, пластик 3 мм, выклейка, карманы А4х8 штук, карман А3 – 1 штука, карман под визитки - 2 шт.');
+ assert.deepEqual([x.type,x.qty,x.wmm,x.hmm,x.pocketCount],['sign_plate',1,1350,900,11]);
+ assert.deepEqual(x.pockets.map(p=>[p.type,p.format,p.count]),[['flat_pet','A4',8],['flat_pet','A3',1],['business','',2]]);
+ assert.match(c.run('liveQuote(detected[0]).error'),/Вивак 15 мм.*оргстекло 20 мм/);
+ assert.equal(c.elements.get('add-0').disabled,true);
+ assert.equal(c.addAll().length,0);
+ for(const [format,unit] of [['Вивак 15 мм',108.9],['Оргстекло 20 мм',328.9]]){
+   c.run('detected[0].pockets[2].format='+JSON.stringify(format)+';refreshPlate(0)');
+   const [item]=c.addAll();
+   close(item.price,1.35*.90*2835+8*218.9+416.9+2*unit);
+   assert.ok(c.run('autoSummaryLabel(autoItems[0])').includes(format));
+ }
+});
+test('business, booklet and calendar pockets use section 1.5 prices and keep business cards separate',async()=>{
+ const c=await calculator();
+ for(const [spec,rate] of [['под визитки Вивак 15 мм',108.9],['для визиток из оргстекла',328.9],['под буклет',438.9],['под календарики',383.9]]){
+   const [x]=await c.recognize('2 кармана '+spec);
+   assert.equal(x.type,'pockets');close(c.run('liveQuote(detected[0]).price'),rate*2);
+   await c.recognize('2 стенда ПВХ 5 мм 900х900 мм, 2 кармана '+spec);
+   close(c.run('liveQuote(detected[0]).price'),2*3337.2+4*rate);
+ }
+ assert.equal((await c.recognize('Визитки 90х50 мм 4+4 1000 шт'))[0].type,'business_card');
+});
+test('banner starts with empty dimensions and manual changes survive additions to the specification',async()=>{
+ const c=await calculator();
+ const [x]=await c.recognize('Баннер');
+ assert.deepEqual([x.type,x.w,x.h],['banner',0,0]);
+ const card=c.elements.get('detected').innerHTML;
+ for(const s of ['Материал и плотность','Качество печати','Ширина, мм','Высота, мм','⚑ Ошибка'])assert.ok(card.includes(s),s);
+ assert.equal(c.elements.get('add-0').disabled,true);
+ c.run('changeBannerStock(0,bannerStock.findIndex(([id])=>id==="banner_440"))');
+ const [y]=await c.recognize('Баннер 1000х1000, 360 dpi, 2 шт.');
+ assert.deepEqual([y.productId,y.w,y.h,y.qty,y.dpi],['banner_440',1,1,2,360]);
+ const [z]=await c.recognize('Баннер 1000х1000, 360 dpi, 2 шт., 300 г');
+ assert.deepEqual([z.productId,z.density],['banner_290',300]);
+});
+test('two different widths create separate banner positions; an unchanged double-click does not',async()=>{
+ const c=await calculator();
+ await c.recognize('Баннер 440 г 1000х1000 мм 240 dpi');
+ c.run('addDetected(0);addDetected(0);detected[0].w=2;updateQuote(0)');
+ assert.equal(c.elements.get('add-0').textContent,'Добавить');
+ const items=c.addAll();
+ assert.deepEqual(items.map(p=>JSON.parse(p.parsed).w),[1,2]);
+ assert.deepEqual(items.map(p=>p.price),[413,601]);
+ assert.match(c.run('autoSummaryLabel(autoItems[0])'),/1×1 м/);
+ assert.match(c.run('autoSummaryLabel(autoItems[1])'),/2×1 м/);
+});
+test('banner supports one-sided full colour and rejects double-sided specifications',async()=>{
+ const c=await calculator();
+ const [x]=await c.recognize('Баннер 440 г 4+0 1000х1000 мм 1 шт');
+ assert.equal(x.type,'banner');close(c.run('liveQuote(detected[0]).price'),413);
+ for(const s of ['4+4','двухсторонний','двусторонний']){
+   await c.recognize('Баннер 440 г 1000х1000 мм 1 шт '+s);
+   assert.match(c.run('liveQuote(detected[0]).error'),/только с одной стороны/);
+ }
+});
+test('error flag sends the current draft to the shared log even before adding an item',async()=>{
+ const c=await calculator();
+ await c.run('errorLogReady');
+ c.run('errorLogConfig={enabled:true,endpoint:"https://example.invalid/log"};globalThis.sent=[];fetch=async(url,req)=>{sent.push([url,req.method,Object.fromEntries(req.body)])};globalThis.setTimeout=()=>{}');
+ await c.recognize('Баннер 440 г 1000х1000 мм');
+ c.run('detected[0].w=2;openDetectedError(0)');
+ c.run('document.getElementById("errorExpected").value="Проверить ставку";document.getElementById("errorComment").value="Проверка";document.getElementById("errorManager").value="Тест";document.getElementById("errorOffice").value="Иркутск"');
+ await c.run('document.getElementById("saveError").onclick()');
+ assert.equal(c.run('autoItems.length'),0);assert.equal(c.run('sent.length'),1);
+ const [url,method,p]=JSON.parse(c.run('JSON.stringify(sent[0])'));
+ assert.deepEqual([url,method,p.manager,p.office,p.expected,p.comment,p.price],['https://example.invalid/log','POST','Тест','Иркутск','Проверить ставку','Проверка','601']);
+ assert.equal(p.source,'Баннер 440 г 1000х1000 мм');assert.equal(JSON.parse(p.parsed).w,2);
+ await c.recognize('Карман под визитки 2 шт');
+ c.run('openDetectedError(0)');
+ assert.match(c.run('errorContext.details[0]'),/Вивак/);
+ assert.equal(c.run('errorContext.name'),'Карманы');
 });
