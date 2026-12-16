@@ -345,3 +345,102 @@ for(const [text,type] of [
   const c=await calculator();const [x]=await c.recognize(text);assert.equal(x.type,type);
   const added=c.addAll();assert.equal(added.length,1);assert.ok(added[0].price>0);assert.deepEqual(c.alerts,[]);
 });
+
+const standSpec='ПВХ 5 мм 900×900 мм';
+test('stand quantities are per unit unless the customer specifies a total',async()=>{
+ const c=await calculator();
+ for(const [suffix,basis,total,rounded] of [
+   ['4 кармана А4','each',8,8426],['всего 4 кармана А4','total',4,7550],['4 кармана А4 на весь тираж','total',4,7550]
+ ]){
+   const [x]=await c.recognize('2 стенда '+standSpec+', '+suffix);
+   assert.equal(x.qty,2);assert.equal(x.basis,basis);
+   assert.equal(c.elements.get('pocketTotal-0').textContent,'Всего '+total+' шт.');
+   assert.equal(c.run('roundSale(liveQuote(detected[0]).price)'),rounded);
+   assert.equal(c.run('autoItems.length'),0);
+ }
+ assert.equal(c.run('money(0)'),'0 ₽');
+});
+test('mixed pocket formats and quantity at the end of a specification',async()=>{
+ const c=await calculator();
+ for(const [suffix,qty] of [['4 кармана А4 и 2 А5',1],['карманы А4 плоские 4 шт, А5 2 шт',1],
+    ['4 кармана A4, 2 кармана А5, 2 шт.',2],['карманы А4 - 4, А5 - 2, тираж 3',3]]){
+   const [x]=await c.recognize('Стенд '+standSpec+', '+suffix);
+   assert.deepEqual(x.pockets.map(g=>[g.format,g.count]),[['A4',4],['A5',2]]);
+   assert.equal(x.qty,qty);close(c.run('liveQuote(detected[0]).price'),4474.6*qty);
+ }
+});
+test('a missing count or an unavailable pocket price blocks a partial quote',async()=>{
+ const c=await calculator();
+ for(const [suffix,reason] of [['карманы А4',/количество/],['1 карман А1',/формат/],['4 кармана',/формат/]]){
+   await c.recognize('стенд '+standSpec+', '+suffix);
+   assert.match(c.run('liveQuote(detected[0]).error'),reason);
+   assert.equal(c.elements.get('add-0').disabled,true);
+   assert.equal(c.addAll().length,0);
+ }
+});
+test('second pocket row updates prices, preserves manual edits on another line and replaces a saved row',async()=>{
+ const c=await calculator(),line='2 стенда '+standSpec+', 4 кармана A4';
+ await c.recognize(line);c.run('addDetected(0); addPocket(0); detected[0].pockets[1].count=2; refreshPlate(0)');
+ assert.equal(c.elements.get('add-0').textContent,'Обновить');
+ await c.recognize(line+'\nБаннер 440 г 3×2 м 240 dpi');
+ c.run('addDetected(0)');
+ assert.equal(c.run('autoItems.length'),1);close(c.run('autoItems[0].price'),8949.2);
+ assert.match(c.run('autoSummaryLabel(autoItems[0])'),/A4.*4.*A5.*2/);
+ c.run('detected[0].basis="total";renderDetected()');
+ close(c.run('liveQuote(detected[0]).price'),7811.8);
+});
+test('sign processing is priced per sign and lamination already in the tariff is not counted twice',async()=>{
+ const c=await calculator();
+ await c.recognize('Табличка ПВХ 3 мм 500×400 мм 720 dpi, 4 отверстия, 2 скрытых крепления');
+ close(c.run('liveQuote(detected[0]).price'),850.5+4*17+2*165);
+ assert.doesNotMatch(c.elements.get('detected').innerHTML,/На каждый стенд|Люверсы/);
+ const [x]=await c.recognize('Стенд '+standSpec+', плёнка 720 dpi, ламинация');
+ assert.equal(x.technology,'film_720_lam');assert.equal(x.extras.length,0);
+ const before=c.run('liveQuote(detected[0]).price');
+ c.run('detected[0].extras.push({id:"sign_lamination",count:1})');
+ close(c.run('liveQuote(detected[0]).price'),before);
+});
+test('banner diameter and spacing are independent, perimeter glue works without seams',async()=>{
+ const c=await calculator(),line='Баннер 440 г 3х2 м 240 dpi, 1 шт, ';
+ const [x]=await c.recognize(line+'люверсы 12 мм через 300 мм');
+ assert.equal(x.diameter,12);assert.equal(x.grommet,300);
+ close(c.run('liveQuote(detected[0]).price'),6*263+34*19);
+ assert.match(c.elements.get('detected').innerHTML,/Диаметр/);
+ assert.doesNotMatch(c.elements.get('detected').innerHTML,/Ламинация|Нумерация/);
+ await c.recognize(line+'проклейка по периметру');
+ close(c.run('liveQuote(detected[0]).price'),6*263+10*76);
+});
+test('floor film, transfer film, ORAJET and posters have distinct operations',async()=>{
+ const c=await calculator();
+ for(const [s,price] of [['Стикеры на плёнке 1х1 м 720 dpi, напольная ламинация',1404],
+  ['Наклейки на плёнке 1х1 м 720 dpi, монтажная плёнка',1143],
+  ['Наклейка 600х800 мм 720 dpi, ламинация ORAJET',525.12],
+  ['Постер 600х800 мм 720 dpi, ламинация ORAJET',498.72]]){
+   const [x]=await c.recognize(s);close(c.run('liveQuote(detected[0]).price'),price);
+   if(x.type==='poster')assert.doesNotMatch(c.elements.get('detected').innerHTML,/Напольная|Монтажная плёнка|Люверсы/);
+ }
+});
+test('duplication has independent prices and controls, digital synonyms retain digital processing',async()=>{
+ const c=await calculator();
+ const [x]=await c.recognize('Ризограф А4 80 г 1+0, 500 шт, нумерация');
+ assert.equal(x.type,'duplication');close(c.run('liveQuote(detected[0]).price'),1132.5+500*.66);
+ assert.match(c.elements.get('detected').innerHTML,/Обработка тиражирования/);
+ assert.doesNotMatch(c.elements.get('detected').innerHTML,/Скругление|Обработка цифровой печати/);
+ for(const name of ['Листовка','Флайер']){
+   const [p]=await c.recognize(name+' А6 130 г 4+0 50 шт, нумерация');
+   assert.equal(p.type,'poly');assert.equal(p.post.numbering,true);
+   assert.match(c.elements.get('detected').innerHTML,/Обработка цифровой печати/);
+   assert.match(c.run('autoSummaryLabel(liveQuote(detected[0]))'),/нумерация/);
+ }
+});
+test('context suggestions use the current product and existing fields',async()=>{
+ const c=await calculator();
+ const options=s=>c.run('(()=>{const text='+JSON.stringify(s)+';return quickCompletionChoices({text,line:text},quickSpecContext(text)).map(v=>v.value).join("|")})()');
+ assert.match(options('сте'),/Стенд/);
+ assert.match(options('стенд'),/ПВХ 5 мм/);
+ assert.match(options('стенд ПВХ 5 мм плёнка 720 dpi'),/кармана А4/);
+ assert.doesNotMatch(options('табличка ПВХ 5 мм плёнка 720 dpi'),/кармана/);
+ assert.match(options('тиражирование А4 80 г 1+0'),/нумерация/);
+ assert.match(options('стикеры'),/на бумаге/);
+ assert.doesNotMatch(options('постер 720 dpi'),/люверсы|монтажная/);
+});

@@ -53,6 +53,45 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 .error-row{display:grid;grid-template-columns:140px 130px 1fr 180px;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);font-size:12px}.error-row small{color:var(--muted)}
 @media(max-width:1050px){.grid{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}.formgrid,.post{grid-template-columns:repeat(2,1fr)}}@media(max-width:760px){.app{grid-template-columns:1fr}aside{display:none}.content{padding:14px}.top{padding:0 14px}.grid{grid-template-columns:1fr}.formgrid,.post{grid-template-columns:1fr}.recognizer{grid-template-columns:1fr}.result-row{grid-template-columns:1fr 90px}.hide-mobile{display:none}}@media print{aside,.top,.head,.steps,.no-print,#priceView,#autoView{display:none!important}body,.app,main,.content,.view{background:#fff!important;display:block!important}#signView{display:block!important}.panel{box-shadow:none;border:1px solid #bbb}.two{grid-template-columns:1fr}}
 #exportOrderPositions[hidden]{display:none}.order-demo-embed .app{display:block}.order-demo-embed aside,.order-demo-embed .top,.order-demo-embed .flagbtn{display:none}.order-demo-embed .content{padding:10px}.order-demo-embed .two{grid-template-columns:minmax(0,1.35fr) minmax(260px,.65fr)}@media(max-width:720px){.order-demo-embed .two{grid-template-columns:minmax(0,1fr)}}
+#autoView .recognizer{display:block}
+#autoView textarea{width:100%;min-height:88px}
+.type-hint{display:block;font-size:12px;color:#586b80;margin:5px 0}
+#autoView .two{align-items:start}
+#autoView .two>div{min-width:0}
+#autoView .panel{overflow-wrap:anywhere}
+#autoView .two>div:first-child>.panel+.panel{overflow:auto}
+#autoView .quick-spec [hidden]{display:none}
+#quickSuggestions:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:3px;padding:6px;border-radius:12px;border:1px solid #d7dfea;box-shadow:0 6px 18px #16263a0a;max-height:168px;overflow:auto}
+#quickSuggestions .btn{border:0;background:white;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:9px;text-align:left;color:#203550;font-size:13px}
+#quickSuggestions small{font-weight:400;color:#65748a}
+#quickSuggestions .btn:hover,#quickSuggestions [aria-selected=true]{background:#fff0f6;color:#a41e55}
+#autoView .btn.primary{background:#bd2665;border-color:#bd2665}
+#autoView button:disabled{opacity:.58;cursor:default}
+#autoView .detected-card{border-radius:13px;padding:14px;background:#fff;border:1px solid #dce3ee;font-size:14px}
+#autoView .detected-head{align-items:center;gap:8px;flex-wrap:wrap}
+#autoView .detected-head small{max-width:330px;color:#65768b}
+.live-price{margin-left:auto;font-weight:750;font-size:17px;color:#186748}
+.live-price[data-error=yes]{color:#985014;font-size:13px;max-width:330px}
+.edit-grid,.finish-line,.finish-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+.edit-grid>label{flex:1 1 155px}
+.edit-grid.sizes>label{flex:1 1 105px}
+#detected label:not(.check){display:grid;gap:5px;color:#53647b;font-size:12px;font-weight:600;min-width:0}
+#detected input:not([type=checkbox]),#detected select{min-width:0;max-width:100%;border:1px solid #d4dce8;background:white;border-radius:8px;padding:9px 7px;color:#172033;font-size:14px;font-weight:500}
+#detected select:focus,#detected input:focus{outline:2px solid #db4383;outline-offset:1px}
+.finish-head{justify-content:space-between;border-top:1px solid var(--line);padding-top:12px}
+.finish-head label:not(.check){display:flex!important;align-items:center}
+.finish-line{padding:9px;border-radius:10px;background:#f4f7fa;align-items:end;gap:7px}
+.finish-line label{flex:1 1 72px}
+.finish-line label:first-child{flex:1.7 1 125px}
+.finish-line b,.finish-line small,.finish-line output{margin:auto 0;flex:1 1 90px;font-size:13px}
+.finish-line output{text-align:right;font-weight:600}
+.finish-line .btn{padding:8px 11px}
+#detected .more{margin-top:9px;color:#a41e55}
+.more-ops{padding:10px;margin-top:10px;background:#f7f9fc;border-radius:10px}
+.more-ops summary{cursor:pointer;font-weight:600}
+#autoView .post{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+@media(max-width:760px){#autoView .head small{display:none}#autoView .two{grid-template-columns:minmax(0,1fr)}.finish-line label:first-child{flex-basis:100%}.finish-line output{text-align:left}.content #autoView .panel{padding:11px}}
+
 </style>
 </head>
 <body>
@@ -88,23 +127,23 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 </section>
 
 <section class="view" id="autoView">
-<div class="head"><div><h1>Автоматический расчёт</h1><p>Пишите заказ обычным текстом. Система распознаёт материал, размер и постобработку.</p></div><div style="text-align:right"><span class="badge">Рулон баннера · 3 м</span><small class="note" id="calcVersion" style="display:block;margin-top:6px"></small></div></div>
+<div class="head"><div><h1>Автоматический расчёт</h1><p>Опишите заказ своими словами или выберите подсказку.</p></div><small class="note" id="calcVersion"></small></div>
 <div class="two">
 <div>
 <div class="panel">
-<h2>Что нужно посчитать?</h2>
+<h2>Техническое задание</h2>
 <div class="recognizer">
-<textarea id="orderText" aria-label="Текст технического задания" placeholder="Например: Баннер 300 гр., 2х3 м, люверсы через 300 мм., карманы ветровые"></textarea>
-<button class="btn primary" id="recognizeBtn">Распознать</button>
+<textarea id="orderText" aria-label="Текст технического задания" aria-autocomplete="list" aria-controls="quickSuggestions" placeholder="Например, стенд ПВХ 5 мм 900×900 мм, 4 кармана А4 и 2 А5"></textarea>
+<span class="type-hint">Каждое изделие с новой строки</span>
 </div>
-<div class="quick-suggestions" id="quickSuggestions" role="group" aria-label="Подсказки для текущей строки ТЗ" hidden></div>
+<div class="quick-suggestions" id="quickSuggestions" role="listbox" aria-label="Подсказки для текущей строки ТЗ" hidden></div>
 <details class="quick-spec" id="quickSpecDetails">
   <summary>Размеры и параметры по полям</summary>
   <p class="note" id="quickSpecHint"></p>
   <form id="quickSpecForm">
     <div class="quick-fields">
       <div class="field"><label for="quickKind">Вид продукции</label><select id="quickKind">
-        <option value="">Выберите шаблон</option><option value="banner">Баннер</option><option value="film">Плёнка</option><option value="poster">Постер</option><option value="sign_plate">Табличка</option><option value="poly">Цифровая печать</option>
+        <option value="">Выберите шаблон</option><option value="banner">Баннер</option><option value="film">Плёнка</option><option value="poster">Постер</option><option value="sign_plate">Табличка</option><option value="stand">Стенд</option><option value="duplication">Тиражирование</option><option value="poly">Цифровая печать</option>
       </select></div>
       <div class="field" id="quickMaterialWrap"><label for="quickMaterial">Материал</label><input id="quickMaterial" list="quickMaterials" maxlength="120"><datalist id="quickMaterials"></datalist></div>
       <div class="field" id="quickPrintingWrap"><label for="quickPrinting">Печать</label><input id="quickPrinting" list="quickPrintings" maxlength="120"><datalist id="quickPrintings"></datalist></div>
@@ -131,7 +170,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
   <div id="autoSummaryItems"><div class="summary-items-empty">Позиции появятся после добавления в расчёт.</div></div>
 </div>
 <div class="total" style="margin-top:16px"><span>Итого</span><strong id="autoFinal">0 ₽</strong></div>
-<div class="actions" id="exportOrderPositions" hidden><button type="button" class="btn primary" id="useOrderPositions" disabled>Перенести позиции в заказ</button></div>
+<p class="note">Цена в карточке меняется при вводе. Нажмите «Добавить», чтобы включить позицию в заказ.</p>
 <p class="note">После распознавания менеджер проверяет параметры. Для каждого материала показываются только допустимые операции.</p>
 </div>
 </div>
@@ -212,12 +251,13 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 </div>
 
 <script>
-const CALC_VERSION='quick-spec-2026-12-15.43';
+const CALC_VERSION='live-spec-2026-12-16.44';
 const ordersDemoToken=new URLSearchParams(location.search||'').get('ordersDemo');
 const embeddedOrderDemo=Boolean(ordersDemoToken&&typeof window!=='undefined'&&window.parent!==window
   &&document.referrer&&new URL(document.referrer).origin===location.origin);
 document.getElementById('calcVersion').textContent='Версия '+CALC_VERSION;
-const money=v=>Math.ceil(Number(v)||0).toLocaleString('ru-RU')+' ₽';
+const roundSale=v=>Math.ceil((Number(v)||0)-1e-8)||0;
+const money=v=>roundSale(v).toLocaleString('ru-RU')+' ₽';
 const n=v=>Number(String(v??0).replace(',','.'))||0;
 const titles={priceView:'Прайс',autoView:'Автоматический расчёт',signView:'Расчёт вывесок',errorView:'Ошибки расчёта'};
 let synonymRows=[];
@@ -572,7 +612,13 @@ function splitSizeList(line){
 function splitPositions(raw,assignments=false){
   let s=String(raw||'').replace(/\r/g,'\n');
   s=s.replace(/(?:^|\n|\s)(\d{1,2})[.)]\s+/g,'\n$1. ');
-  const parts=s.split(/\n+|;\s*|\s+\+\s+/).map(x=>x.replace(/^\s*(?:[-•]|\d{1,2}[.)])\s*/,'').trim()).filter(Boolean);
+  const fragments=s.split(/\n+|;\s*|\s+\+\s+/).map(x=>x.replace(/^\s*(?:[-•]|\d{1,2}[.)])\s*/,'').trim()).filter(Boolean);
+  const parts=[];
+  for(const fragment of fragments){
+    const prev=parts.at(-1);
+    if(/стенд/i.test(prev||'')&&/^(?:(?:по\s+)?\d+\s*)?(?:карман|[аa]\s*[1-6](?:\s|[×хx]))/i.test(fragment)&&/карман/i.test(prev)&&!/листов|печат|постер|плакат|баннер|флаер|4\s*\+/.test(norm(fragment)))parts[parts.length-1]+=', '+fragment;
+    else parts.push(fragment);
+  }
   const hasSize=x=>/\d+(?:[.,]\d+)?\s*(?:мм|см|м)?\s*[xх×*]\s*\d+(?:[.,]\d+)?/i.test(x)||/(?:^|[^0-9a-zа-яё])(?:а|a)\s*[3-7](?=$|[^0-9a-zа-яё])/i.test(x);
   const materialHeader=x=>/банн?ер|пл[её]н|перф|ораджет|orajet|оракал|oracal|самокле|постер|плакат|беклит|бэклит|backlit/i.test(x);
   const ownMaterial=x=>materialHeader(x);
@@ -773,13 +819,85 @@ function standPocketTariff(type,format){
  const price=Number(grp.prices?.[format]||0);
  return price?{price,name:grp.name||'Карман'}:null;
 }
-function parseStandPocket(t){
- if(!/карман/.test(t))return {count:0,type:'flat_pet',format:'A4'};
- const m=t.match(/карман[а-яё]*[^\n]{0,45}?(?:а|a)\s*([1-6])[^\n]{0,30}?(\d+)\s*шт|(?:\d+)\s*карман[а-яё]*[^\n]{0,30}?(?:а|a)\s*([1-6])/i);
- const q=t.match(/карман[а-яё]*[^\n]{0,70}?(\d+)\s*шт/i)||t.match(/(\d+)\s*карман/i);
- const f=(t.match(/карман[а-яё]*[^\n]{0,35}?(?:а|a)\s*([1-6])/i)||[])[1]||m?.[1]||m?.[3]||'4';
- const type=/оргстекл|акрил/.test(t)&&/объем/.test(t)?'volume_acrylic':(/объем/.test(t)?'volume_pet':'flat_pet');
- return {count:Number((q||[])[1]||0),type,format:'A'+f};
+const pocketTypes={flat_pet:'ПЭТ плоский',volume_pet:'ПЭТ объёмный',volume_acrylic:'Оргстекло объёмное'};
+function pocketParts(t){
+ const start=t.search(/(?:\d+\s*(?:шт\.?\s*)?)?(?:плоск[а-я]*\s+|объемн[а-я]*\s+)?карман/);
+ if(start<0||/без\s+карман/.test(t))return [];
+ const text=t.slice(start).replace(/[,;]\s*\d+\s*(?:шт\.?|штуки|штук)\s*$/,'').split(/,\s*(?=(?:\d+\s*)?(?:отверст|скрыт|крепл|скотч|ламинац|фрезер|тираж|заворот|усилен|кантик|выемк))/)[0];
+ let type='flat_pet';
+ const parts=text.split(/\s*(?:[,;+]|\s+и\s+)\s*(?=(?:по\s+)?(?:\d+\s*(?:шт\.?\s*)?)?(?:карман|[аa]\s*\d|плоск|объем|пэт|оргстекл|акрил))/);
+ return parts.flatMap(part=>{
+   const matches=[...part.matchAll(/(?<![а-яa-z])[аa]\s*(\d+)/g)];
+   const groups=matches.length>1?matches.map((m,i)=>part.slice(i?m.index:0,matches[i+1]?.index)):[part];
+   return groups.map(group=>{
+     if(/оргстекл|акрил/.test(group))type='volume_acrylic';
+     else if(/необъем|плоск/.test(group))type='flat_pet';
+     else if(/объем/.test(group))type='volume_pet';
+     const f=group.match(/(?<![а-яa-z])[аa]\s*(\d+)/);
+     const rest=group.replace(/(?<![а-яa-z])[аa]\s*\d+/,' ').replace(/\d+\s*[-–]\s*\d+\s*мм/g,' ');
+     const q=rest.match(/(\d+)\s*(?:шт|(?:плоск[а-я]*\s+|объемн[а-я]*\s+)?карман)/)||rest.match(/(?:^|[×хx=:—–\s-])(\d+)\s*(?:на\s+кажд[а-я]*|всего)?\s*$/);
+     return {type,format:f?'A'+f[1]:'',count:Number(q?.[1]||0)};
+   });
+ });
+}
+function standQuantity(t,fallback=1){
+ const head=t.split(/(?:по\s+)?(?:\d+\s*(?:шт\.?\s*)?)?(?:плоск[а-я]*\s+|объемн[а-я]*\s+)?карман/)[0];
+ const tail=t.match(/[,;]\s*(\d+)\s*(?:шт\.?|штуки|штук)\s*$/);
+ const explicit=head.match(/(?:тираж|количество стендов)\s*[:=—–-]?\s*(\d+)|(\d+)\s*стенд(?:а|ов)?(?=$|[\s.,])/);
+ const run=t.match(/(?:тираж|количество стендов|кол-во)\s*[:=—–-]?\s*(\d+)/);
+ return Number(run?.[1]||explicit?.[1]||explicit?.[2])||parseProductQuantity(head)||Number(tail?.[1])||fallback;
+}
+function parseLine(line){
+ const t=norm(line).replace(/стикер[а-я]*/g,'наклейки').replace(/ризограф[а-я]*|тиражк[а-я]*/g,'тиражирование')
+  .replace(/фла[йе]ер[а-я]*|флаер[а-я]*/g,'флаер').replace(/инфостенд/g,'стенд');
+ const x=parseBaseLine(line,t);
+ if(x.type==='sign_plate'){
+   x.extras=[];
+   const include=(id,re,def=1)=>{
+     const m=t.match(re);
+     if(m)x.extras.push({id,count:Number(m[1]||m[2]||def)});
+   };
+   include('hidden_mount',/(?:(\d+)\s*)?скрыт[а-я]*\s+креплен[а-я]*\s*(?:[–—:-]?\s*(\d+))?/);
+   include('mount_hole',/(?:(\d+)\s*)?отверсти[а-я]*\s*(?:[–—:-]?\s*(\d+))?/);
+   include('wrapped_background',/заворот/);
+   if(!x.technology.includes('lam')&&!hasUv(t))include('sign_lamination',/ламин/);
+   include(/прозрач[а-я]*\s+скотч|скотч\s+прозрач/.test(t)?'tape_transparent':'tape_regular',/(?:(\d+(?:[.]\d+)?)\s*(?:п\.?)?м\.?\s+)?(?:прозрач[а-я]*\s+)?скотч[а-я]*\s*(?:[–—:-]?\s*(\d+(?:[.]\d+)?))?/,0);
+   include(/усилени[^,]*10\s*мм/.test(t)?'reinforce_pvc10':'reinforce_pvc5',/усилени[а-я]*\s*(?:пвх|пластик[а-я]*)?(?:\s*(?:5|10)\s*мм)?\s*(\d+(?:[.]\d+)?)?\s*(?:п\.?)?м?/,0);
+   if(x.isStand){
+     x.qtyImplicit=!standQuantity(t,0);
+     x.qty=standQuantity(t);
+     x.pockets=pocketParts(t);
+     const first=x.pockets[0];
+     x.pocketCount=x.pockets.reduce((n,p)=>n+p.count,0);
+     x.pocketType=first?.type;x.pocketFormat=first?.format;
+     x.basis=/всего(?!\s+\d+\s*стенд)|на весь тираж|на все стенд/.test(t)?'total':'each';
+     if(x.millingAutoPerimeter)x.millingMeters=rectPerimeterM(x,x.qty);
+   }
+ }
+ if(x.type==='duplication'){
+   x.post=postFromText(t,x.qty);
+   x.foil=/фольг/.test(t);
+   if(x.post.binding!=='none')x.post.binding=x.finishedFormat||'A4';
+ }
+ if(x.type==='banner'){
+   const diameter=t.match(/люверс[а-я]*\s*(?:d|ф|ø|диаметр[а-я]*)?\s*(10|12)\s*мм/);
+   x.diameter=Number(diameter?.[1]||10);
+   const step=t.match(/(?:через|шаг[а-я]*)\s*(\d+)\s*(мм|см)/);
+   if(!x.noGrommets&&/люверс|люв\./.test(t)){
+     if(step)x.grommet=Number(step[1])*(step[2]==='см'?10:1);
+     else if(diameter)x.grommet=300;
+     if(/по углам/.test(t))x.grommetCount=4;
+   }
+   x.glue=!x.reinforce&&/проклей|проклеи/.test(t)&&!/без проклей/.test(t);
+ }
+ if(x.type==='film'||x.type==='poster'){
+   x.mountingFilm=x.type==='film'&&/монтажн[а-я]*\s+плен|монтажк/.test(t);
+   if(/напольн[а-я]*\s+ламин|ламин[а-я]*\s+напольн/.test(t))x.lamination='floor';
+   else if(/ламин[^,]*ora[d]?jet|ora[d]?jet[^,]*ламин/.test(t))x.lamination='orajet';
+   else if(x.laminate)x.lamination=x.lamMatte?'matte':'gloss';
+   if(x.contour)x.edgeCut=false;
+ }
+ return x;
 }
 function millingMaterialSaleInfo(x){
  if(!x?.w||!x?.h||!x?.qty)return null;
@@ -1118,6 +1236,7 @@ function parseLinearMeters(t){
  return m?n(m[1]):0;
 }
 function filmWorkFromText(t){
+ t=t.replace(/монтажн[а-я]*\s+плен[а-я]*|монтажк[а-я]*/g,' ');
  const operation=word=>new RegExp('(?:^|[^а-яёa-z])'+word+'[а-яё]*(?=$|[^а-яёa-z])','i').test(t)&&
    !new RegExp('(?:без|не нужен|не требуется)\\s+'+word+'[а-яё]*','i').test(t);
  return {filmMount:operation('монтаж'),filmRemove:operation('демонтаж')};
@@ -1189,8 +1308,7 @@ function parseInstallation(t,line,qty){
    area:Number((t.match(/(\d+(?:[.,]\d+)?)\s*(?:м2|м²|кв\.?\s*м)/)||[])[1]?.replace(',','.')||0),baseValue,night:/ночн/.test(t),specialEquipment:/спецтехник|с\s+вышк/.test(t)};
  x.measure=installationMeasure(x,service);return x;
 }
-function parseLine(line){
- const t=norm(line);
+function parseBaseLine(line,t){
  const qty=parseProductQuantity(t);
  const installation=parseInstallation(t,line,qty);if(installation)return installation;
  const filmWork=filmWorkFromText(t);
@@ -1357,7 +1475,7 @@ function parseLine(line){
    return {source:line,type:'frame_mount',qty:qty||1,w:sz?.w||0,h:sz?.h||0,wmm:sz?.wmm||0,hmm:sz?.hmm||0,area,invalidReason:!sz?'Укажите размер рамной конструкции':''};
  }
  const directUv=hasUv(t),directUvMaterial=directUv?signMaterialFromText(t):'';
- const isStand=/стенд/.test(t);
+ const isStand=/стенд/.test(t)||/таблич|шильд/.test(t)&&/карман/.test(t)&&!/без карман/.test(t);
  const isSignMention=/таблич|табл\.?(?:\s|$)|шильд|стенд/.test(t);
  if(directUv&&!isSignMention&&!/пл[её]н|накле|этикет/.test(t)&&(directUvMaterial||/печать|печат/.test(t))){
    const sz=parseSize(t);
@@ -1377,16 +1495,17 @@ function parseLine(line){
  const cutMaterialMention=/акрил|пвх|пластик|пэт|pet|вивак|композит|акп|мдф|фанер/.test(t);
  const hasMilling=/фрезеров|фрезерн|раскрой/.test(t)||(/(?:^|\s)резк[а-яё]*\s+/.test(t)&&cutMaterialMention&&!hasLaser);
  if(isSign){
-   const signSize=parseSize(t),material=signMaterialFromText(t);
-   const signQty=qty||1;
+   const basisText=isStand?t.split(/карман/)[0]:t;
+   const signSize=parseSize(basisText),material=signMaterialFromText(basisText);
+   const signQty=isStand?standQuantity(t):qty||1;
    const compositeMilling=/композит|акп|алюкобонд/.test(t)||material==='Композит белый',millingRequested=hasMilling||compositeMilling;
    const millingMeters=millingRequested?(parseLinearMeters(t)||rectPerimeterM(signSize,signQty)):0;
    const technology=signTechnologyFromText(t)||(isStand?'film_720':'');
-   const pocket=isStand?parseStandPocket(t):{count:0,type:'flat_pet',format:'A4'};
+
    const edging=(t.match(/кантик[а-яё]*\s+([а-яё]+)/i)||[])[1]||'';
    const notchM=t.match(/выемк[а-яё]*[^0-9]{0,20}(\d+)\s*шт/i),notchCount=/выемк/.test(t)?Number(notchM?.[1]||1):0;
    return {source:line,type:'sign_plate',qty:signQty,material,w:signSize?.w||0,h:signSize?.h||0,wmm:signSize?.wmm||0,hmm:signSize?.hmm||0,technology,
-     isStand,pocketCount:pocket.count,pocketType:pocket.type,pocketFormat:pocket.format,edging,notchCount,
+     isStand,edging,notchCount,
      millingRequested,millingMeters,millingMaterial:millingMaterialFromText(t,material),millingAutoPerimeter:compositeMilling&&!parseLinearMeters(t),
      invalidReason:!signSize?'Укажите размер таблички/стенда':(!technology?'Выберите способ печати':(!material?'Укажите материал таблички/стенда':(String(technology).startsWith('uv_')&&!uvProductForSign(material)?'Для этого материала нет УФ-тарифа — выберите доступный':(millingRequested&&!millingMeters?'Укажите погонные метры фрезеровки':''))))};
  }
@@ -1417,7 +1536,7 @@ function parseLine(line){
  ){
    return {source:line,type:'quarter_calendar',qty:qty||1};
  }
- const paperSticker=/накле(?:йк|ек)|этикет/.test(t) && (/цифр/.test(t)||/офсет/.test(t)||/бумажн[а-яё]*\s+самокле|самокле[а-яё]*\s+бумаж/.test(t));
+ const paperSticker=/накле(?:йк|ек)|этикет/.test(t) && (/цифр/.test(t)||/офсет/.test(t)||/бумажн[а-яё]*|на бумаге|самокле[а-яё]*\s+бумаж/.test(t));
  const namedPoly=/листов(?:к|ок)|буклет|флаер|винн[а-яё]*\s+карт|барн[а-яё]*\s+карт|меню|визит|визикт|открыт(?:к|ок)|приглаш|сертификат|серт|бланк|благодар|грамот|купон|абонем|абоним|билет|вкладыш/.test(t) || synonymMatch(t,'digital_product');
  const genericPoly=!!(colorText&&(density||bw||bwText||hasTracingPaper(t))&&qty&&(fm||parseSize(t)));
  const poly=namedPoly||genericPoly||paperSticker;
@@ -1541,19 +1660,30 @@ function quarterCalendarTier(qty){
  return {unit:found.unit,costUnit:found.unit/1.1,label};
 }
 let detected=[],autoItems=[],calculatingGroup=false;
-async function recognize(){await Promise.all([synonymReady,catalogReady]);const raw=document.getElementById('orderText').value;detected=parseAssignments(raw);renderDetected()}
+async function recognize(){
+ await Promise.all([synonymReady,catalogReady]);
+ const rows=parseAssignments(document.getElementById('orderText').value),unused=detected.slice();
+ detected=rows.map(row=>{
+   const old=unused.findIndex(prev=>prev.source===row.source&&prev.type===row.type);
+   return old<0?row:unused.splice(old,1)[0];
+ });
+ renderDetected();
+}
 
 const quickSpecTemplates={
- banner:{title:'Баннер',material:'440 г',printing:'240 dpi',materials:['290 г','300 г','400 г литой','440 г','510 г литой','транслюцентный 440 г','баннерная сетка'],printings:['240 dpi','360 dpi'],finishes:['люверсы через 300 мм','люверсы по углам','резка в край','усиление края верёвкой','ветровые карманы']},
- film:{title:'Плёнка',material:'белая',printing:'720 dpi',materials:['белая','прозрачная','перфорированная','транслюцентная','бэклит'],printings:['240 dpi','360 dpi','720 dpi','1440 dpi','УФ-печать'],finishes:['резка в край','контур по макету','глянцевая ламинация','матовая ламинация']},
- poster:{title:'Постерная бумага',printing:'1440 dpi',printings:['720 dpi','1440 dpi'],finishes:['резка в край','глянцевая ламинация']},
- sign_plate:{title:'Табличка',materials:['Пластик 3 мм','Пластик 5 мм','Акрил прозрачный 3 мм','Композит белый'],printings:['прямая УФ-печать CMYK','плёнка 720 dpi','плёнка 1440 dpi'],finishes:['глянцевая ламинация','матовая ламинация','фрезеровка']},
- poly:{title:'Цифровая печать',material:'80 г',printing:'4+0',materials:['80 г','130 г','170 г','300 г','калька','калька 150 г','калька 200 г'],printings:['4+0','4+4','1+0','1+1'],finishes:['резка в край','Soft Touch','скругление углов','биговка']}
+ banner:{title:'Баннер',material:'440 г',printing:'240 dpi',materials:['290 г','300 г','400 г литой','440 г','510 г литой','транслюцентный 440 г','баннерная сетка'],printings:['240 dpi','360 dpi'],finishes:['люверсы через 300 мм','люверсы по углам','резка в край','проклейка по периметру','усиление края верёвкой','ветровые карманы']},
+ film:{title:'Плёнка',material:'белая',printing:'720 dpi',materials:['белая','прозрачная','перфорированная','транслюцентная','бэклит'],printings:['240 dpi','360 dpi','720 dpi','1440 dpi','УФ-печать'],finishes:['резка в край','контур по макету','глянцевая ламинация','матовая ламинация','напольная ламинация','ламинация ORAJET','монтажная плёнка']},
+ poster:{title:'Постерная бумага',printing:'1440 dpi',printings:['720 dpi','1440 dpi'],finishes:['резка в край','глянцевая ламинация','ламинация ORAJET']},
+ sign_plate:{title:'Табличка',materials:['Пластик 3 мм','Пластик 5 мм','Акрил прозрачный 3 мм','Композит белый'],printings:['прямая УФ-печать CMYK','плёнка 720 dpi','плёнка 1440 dpi'],finishes:['ламинация','фрезеровка','2 скрытых крепления','4 отверстия','заворот фона']},
+ stand:{title:'Стенд',materials:['ПВХ 3 мм','ПВХ 5 мм','ПВХ 8 мм','ПВХ 10 мм','Композит белый','Акрил прозрачный 3 мм'],printings:['плёнка 720 dpi','плёнка 1440 dpi','прямая УФ-печать'],finishes:['4 кармана А4','2 кармана А5','2 скрытых крепления','4 отверстия','ламинация','фрезеровка']},
+ duplication:{title:'Тиражирование',materials:['80 г','Газетная 48 г','Офсетная 160 г'],printings:['1+0','1+1'],finishes:['нумерация','листоподборка','1 скоба','фальцовка','пружина','1 биг']},
+ poly:{title:'Цифровая печать',material:'80 г',printing:'4+0',materials:['80 г','130 г','170 г','300 г','калька','калька 150 г','калька 200 г'],printings:['4+0','4+4','1+0','1+1'],finishes:['резка в край','Soft Touch','скругление углов','биговка','фальцовка','нумерация','листоподборка','1 скоба']}
 };
 
 function quickSpecKind(text){
  if(!text)return '';
  const parsed=parseLine(text);
+ if(parsed.isStand)return 'stand';
  if(Object.hasOwn(quickSpecTemplates,parsed.type))return parsed.type;
  if(parsed.type!=='unknown')return '';
  // A placeholder size is used only to classify incomplete text. Its values are never copied.
@@ -1580,7 +1710,7 @@ function quickSpecScope(value,caret){
 
 function quickSpecContext(text){
  const t=norm(text),kind=quickSpecKind(text),size=parseSize(t);
- const format=kind==='poly'&&t.match(/(?:^|[^0-9a-zа-яё])[аa]\s*([3-7])(?=$|[^0-9a-zа-яё])/i)?.[1];
+ const format=['poly','duplication'].includes(kind)&&t.match(/(?:^|[^0-9a-zа-яё])[аa]\s*([3-7])(?=$|[^0-9a-zа-яё])/i)?.[1];
  const commonDpi=t.match(/(?:^|\D)(240|360|720|1440)\s*(?:dpi|дпи)/i)?.[1];
  const density=t.match(/(?:^|[^0-9])(\d{2,3})\s*г(?:р)?(?=$|[^а-яёa-z])/i)?.[1];
  const explicitDensity=density?density+' г':'';
@@ -1589,17 +1719,17 @@ function quickSpecContext(text){
  let material='';
  if(kind==='banner')material=t.match(/баннерн[а-яё]*\s+сетк[а-яё]*|сетк[а-яё]*|транслюц[а-яё]*|китай[а-яё]*|корея|европа/)?.[0]||explicitDensity;
  if(kind==='film')material=t.match(/бел[а-яё]*|прозрач[а-яё]*|перф[а-яё]*|транслюц[а-яё]*|беклит|бэклит|backlit|светоблок[а-яё]*/)?.[0]||'';
- if(kind==='sign_plate'){
+ if(kind==='sign_plate'||kind==='stand'){
    material=signMaterialFromText(t);
    if(hasUv(t))printing='УФ-печать';
    else if(!printing&&signTechnologyFromText(t))printing='Плёнка';
  }
  if(kind==='film'&&hasUv(t))printing='УФ-печать';
- if(kind==='poly'){
+ if(kind==='poly'||kind==='duplication'){
    printing=t.match(/(?:4\s*\+\s*[04]|1\s*\+\s*[01])/)?.[0].replace(/\s/g,'')||'';
    material=hasTracingPaper(t)?digitalPaperKeyFromText(t,0):explicitDensity||'';
  }
- const qty=parseProductQuantity(t);
+ const qty=kind==='stand'?standQuantity(t,0):parseProductQuantity(t);
  return {kind,material,printing,format:formatName,
    width:size?String(Number(size.wmm.toFixed(3))):formatName?String(formatsMM[formatName][0]):'',
    height:size?String(Number(size.hmm.toFixed(3))):formatName?String(formatsMM[formatName][1]):'',
@@ -1612,7 +1742,7 @@ function buildQuickSpec(scope,context,draft){
  if(!template||context.complex)return {error:'Выберите одну позицию ТЗ.'};
  const read=key=>String(draft[key]||'').trim().replace(/[\r\n;]+/g,', ');
  const width=Number(context.width||read('width')),height=Number(context.height||read('height'));
- const format=context.format||(kind==='poly'?read('format'):'');
+ const format=context.format||(['poly','duplication'].includes(kind)?read('format'):'');
  if(!format&&(!Number.isFinite(width)||width<=0||!Number.isFinite(height)||height<=0))return {error:'Укажите ширину и высоту.'};
  const qty=Number(context.qty||read('qty'));
  if(!Number.isSafeInteger(qty)||qty<1)return {error:'Укажите целое количество от 1.'};
@@ -1621,7 +1751,7 @@ function buildQuickSpec(scope,context,draft){
  const size=context.width&&context.height?'':format||width+' × '+height+' мм';
  const line=[context.kind?'':template.title,scope.line,
    context.material?'':material,context.printing?'':printing,size,
-   context.qty?'':qty+' шт.',read('finish')].filter(Boolean).join(', ');
+   context.qty?'':(kind==='stand'?'тираж '+qty:qty+' шт.'),read('finish')].filter(Boolean).join(', ');
  return {line};
 }
 
@@ -1630,11 +1760,12 @@ function quickCompletionChoices(scope,context){
  const options=(kind,values)=>values.map(value=>({kind,value}));
  if(!context.kind){
    const start=norm(scope.line);
-   return options('product',Object.values(quickSpecTemplates).map(spec=>spec.title)
+   return options('product',[...new Set([...Object.values(quickSpecTemplates).map(spec=>spec.title),'Листовка','Флаер','Плакат','Стикеры','Наклейка','Шильдик','Ризограф'])]
      .filter(title=>norm(title).startsWith(start)));
  }
  const {kind,material,printing}=context;
  const template=quickSpecTemplates[kind];
+ if(kind==='film'&&/стикер|наклейк/i.test(scope.text)&&!/пл[её]н|бумаж|самокле|dpi|дпи|цифр|офсет/i.test(scope.text))return options('material',['на плёнке','на бумаге, цифра','на бумаге, офсет']);
  if(!material&&template.materials)return options('material',template.materials);
  const sizes=!context.width||!context.height||!context.qty
    ? [{kind:'size',value:'Размеры и тираж'}] : [];
@@ -1646,21 +1777,24 @@ function quickCompletionChoices(scope,context){
  }
  const current=norm(scope.text);
  const conflicts=[
-   [/люверс/,/люверс/],[/ламин|soft touch/,/ламин|soft touch/],[/карман/,/карман/],
+   [/люверс/,/люверс/],[/ламин|soft touch/,/ламин|soft touch/],[/ветров/,/ветров/],
    [/резка в край/,/резк[а-яё]*\s+в край/],[/контур/,/контур|плоттер/],
    [/усилен/,/усилен/],[/фрезеров/,/фрезеров/],[/скруглен/,/скруглен/],[/бигов/,/бигов/]
  ];
- return [...sizes,...options('finish',template.finishes.filter(value=>
-   !conflicts.some(([choice,existing])=>choice.test(norm(value))&&existing.test(current))
+ const finishes=template.finishes.filter(v=>!(hasUv(current)&&/ламинация|заворот/.test(v))&&!(kind==='poly'&&/офсет/.test(current)));
+ return [...sizes,...options('finish',finishes.filter(value=>
+   !current.includes(norm(value))&&!conflicts.some(([choice,existing])=>choice.test(norm(value))&&existing.test(current))
  ))];
 }
 
+let quickIndex=-1;
 function renderQuickCompletions(scope,context){
  const box=document.getElementById('quickSuggestions');
  const choices=quickCompletionChoices(scope,context);
- box.hidden=choices.length===0;
- box.innerHTML=choices.map(({value},index)=>
-   '<button class="btn" type="button" data-quick-choice="'+index+'">'+value+'</button>'
+ quickIndex=-1;
+ box.hidden=!choices.length;
+ box.innerHTML=choices.map(({value,kind},index)=>
+   '<button class="btn" role="option" type="button" data-quick-choice="'+index+'">'+value+'<small>'+({product:'Изделие',material:'Материал',printing:'Печать',size:'Параметры',finish:'Обработка'}[kind]||'')+'</small></button>'
  ).join('');
 }
 
@@ -1669,7 +1803,7 @@ function putQuickSpecLine(scope,line){
  const caret=scope.start+line.length;
  quickSpecOrder.focus();
  quickSpecOrder.setSelectionRange(caret,caret);
- refreshQuickSpec();
+ refreshQuickSpec(true);recognize();
 }
 
 function chooseQuickCompletion(index){
@@ -1719,7 +1853,7 @@ function refreshQuickSpec(force=false){
    input.value=existing||template?.[key]||(template&&key==='qty'?'1':'');
    input.readOnly=Boolean(existing);
    input.disabled=key==='format'&&Boolean(existing||context.width&&context.height);
-   wrap.hidden=!template||context.complex||(key==='format'&&kindInput.value!=='poly')||
+   wrap.hidden=!template||context.complex||(key==='format'&&!['poly','duplication'].includes(kindInput.value))||
      (key==='material'&&kindInput.value==='poster');
  }
  if(template&&quickField('format').value){
@@ -1742,7 +1876,23 @@ function applyQuickSpec(event){
  putQuickSpecLine(scope,result.line);
  return recognize();
 }
-for(const event of ['input','click','keyup','select'])quickSpecOrder.addEventListener(event,()=>refreshQuickSpec());
+quickSpecOrder.addEventListener('input',()=>{refreshQuickSpec(true);recognize()});
+for(const event of ['click','focus','select'])quickSpecOrder.addEventListener(event,()=>refreshQuickSpec(true));
+quickSpecOrder.addEventListener('blur',()=>{document.getElementById('quickSuggestions').hidden=true});
+document.getElementById('quickSuggestions').addEventListener('mousedown',e=>e.preventDefault());
+quickSpecOrder.addEventListener('keydown',event=>{
+ const box=document.getElementById('quickSuggestions');
+ if(event.key==='Escape'){box.hidden=true;quickIndex=-1;return}
+ if(box.hidden||event.isComposing||event.shiftKey||event.ctrlKey||event.altKey)return;
+ const items=Array.from(box.querySelectorAll('button'));
+ if(!items.length)return;
+ if(['ArrowUp','ArrowDown'].includes(event.key)){
+   event.preventDefault();
+   quickIndex=quickIndex<0?(event.key==='ArrowDown'?0:items.length-1):(quickIndex+(event.key==='ArrowDown'?1:-1)+items.length)%items.length;
+   items.forEach((el,i)=>el.setAttribute('aria-selected',i===quickIndex));
+   items[quickIndex].scrollIntoView({block:'nearest'});
+ }else if(event.key==='Enter'&&quickIndex>=0){event.preventDefault();chooseQuickCompletion(quickIndex)}
+});
 quickField('kind').addEventListener('change',()=>refreshQuickSpec(true));
 quickField('format').addEventListener('change',()=>{
  for(const key of ['widthWrap','heightWrap'])quickField(key).hidden=Boolean(quickField('format').value);
@@ -1753,9 +1903,10 @@ document.getElementById('quickSuggestions').addEventListener('click',event=>{
  if(button)chooseQuickCompletion(Number(button.dataset.quickChoice));
 });
 refreshQuickSpec();
+document.getElementById('quickSuggestions').hidden=true;
 Promise.all([synonymReady,catalogReady]).then(()=>{
  const scope=quickSpecScope(quickSpecOrder.value,quickSpecOrder.selectionStart);
- renderQuickCompletions(scope,quickSpecContext(scope.text));
+ if(document.activeElement===quickSpecOrder)renderQuickCompletions(scope,quickSpecContext(scope.text));
 });
 function digitalPostUI(i,x){
  const p=x.post||(x.post=postFromText('',x.qty));
@@ -1774,7 +1925,7 @@ function digitalPostUI(i,x){
  const binding=[
   ['none','Без переплёта'],['A6','Пружина А6'],['A5','Пружина А5'],['A4','Пружина А4'],['A3','Пружина А3 · только короткая сторона'],['hard_A4','Твёрдая обложка на болтах А4'],['hard_A3','Твёрдая обложка на болтах А3']
  ].map(z=>'<option value="'+z[0]+'" '+(p.binding===z[0]?'selected':'')+'>'+z[1]+'</option>').join('');
- return '<div class="sectionline">Постобработка цифровой печати</div>'+
+ return ''+
  '<div class="post">'+
  '<div class="field"><label>Ламинация</label><select onchange="detected['+i+'].lamination=this.value;renderDetected()">'+lam+'</select></div>'+
  (x.lamination!=='none'&&!isRollLam(x.lamination)?'<div class="field"><label>Формат пакетной ламинации</label><select onchange="detected['+i+'].packetLamFormat=this.value;renderDetected()"><option value="auto" '+(!x.packetLamFormat||x.packetLamFormat==='auto'?'selected':'')+'>Авто: печатный лист</option><option value="A5" '+(x.packetLamFormat==='A5'?'selected':'')+'>A5</option><option value="A4" '+(x.packetLamFormat==='A4'?'selected':'')+'>A4</option><option value="A3" '+(x.packetLamFormat==='A3'?'selected':'')+'>A3</option></select></div>':'')+
@@ -1793,10 +1944,140 @@ function digitalPostUI(i,x){
  '<div class="field"><label>Скотч, операций всего</label><input type="number" min="0" value="'+(p.tape||0)+'" onchange="detected['+i+'].post.tape=+this.value"></div>'+
  '</div>';
 }
+const plateTech={film_360:'Плёнка · 360 dpi',film_720:'Плёнка · 720 dpi',film_720_lam:'Плёнка · 720 dpi + ламинация',film_1440:'Плёнка · 1440 dpi',film_oracal_bg:'Oracal · фон',film_oracal_applique:'Oracal · фон + аппликация',film_double_720_lam:'Двусторонняя · 720 dpi + ламинация',uv_standard:'УФ · стандартная',uv_white:'УФ · белый W',uv_cmyk:'УФ · CMYK',uv_cmykwl:'УФ · CMYK+W+L'};
+function opOptions(values,current){
+ return Object.entries(values).map(([k,v])=>`<option value="${k}"${String(current)===k?' selected':''}>${v}</option>`).join('');
+}
+function opInput(label,v,action,min=0,step=1){
+ return `<label>${label}<input type="number" min="${min}" step="${step}" value="${v||''}" placeholder="${min}" oninput="${action}"></label>`;
+}
+function opSelect(label,options,action){
+ return `<label>${label}<select onchange="${action}">${options}</select></label>`;
+}
+function pocketLine(i,g,j,x){
+ const catalog=standPocketsSection()[g.type]?.prices||{};
+ const format=opOptions({'':'Выберите',...Object.fromEntries(Object.keys(catalog).map(f=>[f,f]))},g.format);
+ const path=`detected[${i}].pockets[${j}]`;
+ return `<div class="finish-line">
+ ${opSelect('Тип кармана',opOptions(pocketTypes,g.type),`${path}.type=this.value;if(!standPocketTariff(this.value,${path}.format))${path}.format='';renderDetected()`)}
+ ${opSelect('Формат',format,`${path}.format=this.value;renderDetected()`)}
+ ${opInput(x.basis==='total'?'Всего, шт.':'На стенд, шт.',g.count,`${path}.count=+this.value;refreshPlate(${i})`,1)}
+ <output id="subtotal-${i}-${j}"></output>
+ <button class="btn danger" aria-label="Удалить карманы ${j+1}" onclick="detected[${i}].pockets.splice(${j},1);renderDetected()">×</button></div>`;
+}
+function refreshPlate(i){
+ const x=detected[i];
+ x.w=x.wmm/1000;x.h=x.hmm/1000;
+ if(x.millingAutoPerimeter)x.millingMeters=Number(rectPerimeterM(x,x.qty).toFixed(4));
+ const mill=document.getElementById('mill-'+i);
+ if(mill&&x.millingAutoPerimeter)mill.value=x.millingMeters;
+ x.invalidReason=x.millingRequested&&!x.millingMeters?'Укажите метры фрезеровки':'';
+ if(x.isStand){
+   x.pocketCount=x.pockets.reduce((n,p)=>n+p.count,0);
+   x.pockets.forEach((g,j)=>{
+     const n=g.count*(x.basis==='total'?1:x.qty),tariff=standPocketTariff(g.type,g.format);
+     document.getElementById('subtotal-'+i+'-'+j).textContent=tariff&&n>0?n+' шт. · '+exactRub(n*tariff.price):'—';
+   });
+   const total=x.pocketCount*(x.basis==='total'?1:x.qty);
+   document.getElementById('pocketTotal-'+i).textContent=total?'Всего '+total+' шт.':'';
+ }
+ updateQuote(i);
+}
+function addPocket(i){
+ const x=detected[i],type=x.pockets.at(-1)?.type||'flat_pet';
+ const format=['A4','A5','A6','A3','A2','A1'].find(f=>standPocketTariff(type,f)&&!x.pockets.some(p=>p.type===type&&p.format===f))||'A4';
+ x.pockets.push({type,format,count:1});
+ renderDetected();
+}
+function changePlate(i,field,value){
+ const x=detected[i];
+ x[field]=value;
+ if(!signMaterialOptions(x.technology).some(p=>p.name===x.material))x.material='';
+ x.millingMaterial=millingMaterialFromText(norm(x.material),x.material);
+ if(x.millingAutoPerimeter){x.millingMeters=0;x.millingRequested=x.millingAutoPerimeter=false}
+ if(x.material==='Композит белый'&&!x.millingMeters)x.millingRequested=x.millingAutoPerimeter=true;
+ renderDetected();
+}
+function plateEditor(i,x){
+ const path=`detected[${i}]`;
+ const available=signMaterialOptions(x.technology);
+ const opts={'':'Выберите основу',...Object.fromEntries(available.map(p=>[p.name,p.name.replace('Пластик ','ПВХ ')]))};
+ const fields=opSelect('Основа',opOptions(opts,x.material),`changePlate(${i},'material',this.value)`)+
+   opSelect('Печать',opOptions({'':'Выберите способ',...plateTech},x.technology),`changePlate(${i},'technology',this.value)`);
+ const dims=[['wmm','Ширина, мм'],['hmm','Высота, мм'],['qty',x.qtyImplicit?'Тираж, шт. (по умолчанию 1)':'Тираж, шт.']].map(([k,s])=>opInput(s,x[k],`${path}.${k}=+this.value;${k==='qty'?path+'.qtyImplicit=false;':''}refreshPlate(${i})`,1)).join('');
+ let html=`<div class="edit-grid">${fields}</div><div class="edit-grid sizes">${dims}</div>`;
+ if(x.isStand){
+   html+=`<div class="finish-head"><b>Карманы</b>${x.pockets.length?opSelect('Количество',opOptions({each:'На каждый стенд',total:'На весь тираж'},x.basis),`${path}.basis=this.value;renderDetected()`):''}<small id="pocketTotal-${i}"></small></div>`;
+   html+=x.pockets.map((g,j)=>pocketLine(i,g,j,x)).join('');
+   html+=`<button class="btn more" onclick="addPocket(${i})">${x.pockets.length?'+ Добавить формат':'+ Добавить карманы'}</button>`;
+ }
+ const ops=signOps(x),all=signSection().postprocessing||[];
+ const choices=ops.filter(o=>!x.extras.some(g=>g.id===o.id)&&!(o.id==='sign_lamination'&&x.technology.includes('lam')));
+ html+=`<div class="finish-head"><b>Обработка</b><select aria-label="Добавить обработку" onchange="if(this.value){${path}.extras.push({id:this.value,count:1});renderDetected()}"><option value="">＋ Добавить обработку</option>${choices.map(o=>`<option value="${o.id}">${o.name}</option>`).join('')}</select></div>`;
+ html+=x.extras.map((g,j)=>{
+   const o=all.find(op=>op.id===g.id);
+   const quantity=o.unit==='шт'||o.unit==='п.м.';
+   const desc=o.id==='sign_lamination'&&x.technology.includes('lam')?'Уже входит в печать':o.price?exactRub(o.price)+' / '+o.unit:o.pricing;
+   return `<div class="finish-line"><b>${o.name}</b>${quantity?opInput(o.unit+' на изделие',g.count,`${path}.extras[${j}].count=+this.value;refreshPlate(${i})`,0,o.unit==='шт'?1:'any'):''}
+   <small>${desc}</small><button class="btn danger" aria-label="Убрать ${o.name}" onclick="${path}.extras.splice(${j},1);renderDetected()">×</button></div>`;
+ }).join('');
+ const mmats=Object.fromEntries((millingSection().prices_per_m||[]).map(row=>[row.material,row.material+' · '+money(row.price)+'/м']));
+ html+=`<details class="more-ops" ${x.millingMeters||x.millingRequested?'open':''}><summary>Фрезеровка</summary><div class="edit-grid">
+ <label>Погонные метры за тираж<input id="mill-${i}" type="number" min="0" step="any" value="${x.millingMeters||0}" oninput="${path}.millingAutoPerimeter=false;${path}.millingMeters=+this.value;${path}.millingRequested=!!+this.value;refreshPlate(${i})"></label>
+ ${opSelect('Материал',opOptions({'':'Автоматически',...mmats},x.millingMaterial),`${path}.millingMaterial=this.value;refreshPlate(${i})`)}</div></details>`;
+ return html;
+}
+function duplicationUI(i,x){
+ const p=x.post,path=`detected[${i}].post`;
+ const count=[['staples','Скобы / шт.'],['bigs','Биги / шт.'],['folds','Фальцы / шт.'],['holes','Отверстия / шт.'],['eyelets','Люверсы / шт.'],['blockGlue','Всего блоков']];
+ const flags=[['numbering','Нумерация'],['collation','Листоподборка']];
+ const layout=duplicationLayout(x);
+ return `<details class="more-ops" ${hasDigitalPost(x)||x.foil?'open':''}><summary>Обработка тиражирования</summary><div class="edit-grid sizes">
+ ${count.map(([k,s])=>opInput(s,p[k],`${path}.${k}=+this.value`)).join('')}
+ ${opSelect('Переплёт',opOptions({none:'Нет',A3:'Пружина А3 · короткая сторона',A4:'Пружина А4',A5:'Пружина А5',A6:'Пружина А6'},p.binding),`${path}.binding=this.value`)}
+ ${flags.map(([k,v])=>`<label class="check"><input type="checkbox" ${p[k]?'checked':''} onchange="${path}.${k}=this.checked"> ${v}</label>`).join('')}
+ <label class="check"><input type="checkbox" ${x.foil?'checked':''} onchange="detected[${i}].foil=this.checked"> Фольгирование</label>
+ ${layout?.cutSale?'<small>Резка включена по пакетам</small>':`<label class="check"><input type="checkbox" ${p.cutPasses?'checked':''} onchange="${path}.cutPasses=+this.checked"> Резка</label>`}
+ </div></details>`;
+}
+function wideUI(i,x){
+ const path=`detected[${i}]`,banner=x.type==='banner',film=x.type==='film';
+ const flag=(key,title)=>`<label class="check"><input type="checkbox" ${x[key]?'checked':''} onchange="${path}.${key}=this.checked"> ${title}</label>`;
+ const prod=wideProduct(x.productId||x.type);
+ const dpi=Object.keys(prod?.prices||{}).map(v=>[v,v+' dpi']);
+ let html='<div class="edit-grid sizes">'+(!x.uv?opSelect('Качество',opOptions(Object.fromEntries(dpi),x.dpi),`${path}.dpi=+this.value;renderDetected()`):'');
+ if(!x.sizes)html+=opInput('Тираж, шт.',x.qty,`${path}.qty=+this.value`,1);
+ if(banner){
+   const modes={'off':'Без люверсов','step':'По шагу','count':'Количество'};
+   const mode=x.grommetCount?'count':x.grommet?'step':'off';
+   html+=opSelect('Люверсы',opOptions(modes,mode),`setEyelets(${i},this.value)`);
+   if(mode!=='off'){
+     html+=opSelect('Диаметр',opOptions({10:'10 мм',12:'12 мм'},x.diameter),`${path}.diameter=+this.value`);
+     const k=mode==='count'?'grommetCount':'grommet';
+     html+=opInput(mode==='count'?'На баннер, шт.':'Шаг, мм',x[k],`${path}.${k}=+this.value;${path}.emptyEyelets=!(+this.value>0)`,1);
+   }
+   html+=opSelect('Периметр',opOptions({off:'Без проклейки',glue:'Проклейка',rope:'С верёвкой'},x.reinforce?'rope':x.glue?'glue':'off'),`${path}.glue=this.value==='glue';${path}.reinforce=this.value==='rope'`);
+   html+=flag('wind','Ветровые клапаны')+flag('edgeCut','Резка в край');
+ }else{
+   const lam={none:'Нет',gloss:'Глянцевая',matte:'Матовая',orajet:'ORAJET'};
+   if(film)lam.floor='Напольная';
+   if(!x.uv||x.lamination)html+=opSelect('Ламинация',opOptions(lam,x.lamination||'none'),`${path}.lamination=this.value;${path}.laminate=this.value!=='none'`);
+   if(film){
+     html+=opSelect('Резка',opOptions({none:'Нет',edge:'В край',contour:'По контуру'},x.contour?'contour':x.edgeCut?'edge':'none'),`${path}.edgeCut=this.value==='edge';${path}.contour=this.value==='contour'`);
+     if(!x.uv||x.mountingFilm)html+=flag('mountingFilm','Монтажная плёнка');
+   }else html+=flag('edgeCut','Резка в край');
+ }
+ return html+'</div>';
+}
+function setEyelets(i,mode){
+ Object.assign(detected[i],{emptyEyelets:false,noGrommets:mode==='off',grommetCount:mode==='count'?4:0,grommet:mode==='step'?300:0});
+ renderDetected();
+}
 function renderDetected(){
  const box=document.getElementById('detected');if(!detected.length){box.innerHTML='';return}
  box.innerHTML=detected.map((x,i)=>{
   const sourceHtml=String(x.source||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
+  if(x.type==='unknown'&&quickSpecKind(x.source))return '<div class="detected-card"><b>'+sourceHtml+'</b><div class="note">Уточните размер или материал в ТЗ. Можно выбрать «Размеры и тираж» в подсказках.</div></div>';
   if(x.error||x.type==='unknown')return '<div class="detected-card"><div class="detected-head"><div><b>'+sourceHtml+'</b><div class="chips"><span class="chip warn">Не удалось определить материал или размер</span></div></div><button class="flagbtn" onclick="openDetectedError('+i+')">⚑ Сообщить об ошибке</button></div></div>';
 
   if(x.type==='installation_work'){
@@ -1922,7 +2203,7 @@ function renderDetected(){
       '<div class="field"><label>Печатный лист</label><select onchange="detected['+i+'].printSheet=this.value;renderDetected()"><option value="A3" '+(x.printSheet==='A3'?'selected':'')+'>A3 · обычно</option><option value="A4" '+(x.printSheet==='A4'?'selected':'')+'>A4</option></select></div>'+
       '<div class="field"><label>Стороны</label><select onchange="detected['+i+'].sides=+this.value;renderDetected()"><option value="1" '+(x.sides===1?'selected':'')+'>1 сторона</option><option value="2" '+(x.sides===2?'selected':'')+'>2 стороны</option></select></div>'+
       '<div class="field"><label>Материал</label><select onchange="detected['+i+'].paper=this.value;renderDetected()">'+paperOpts+'</select></div>'+
-      '</div></div>';
+      '</div>'+opInput('Тираж, шт.',x.qty,'detected['+i+'].qty=+this.value;detected['+i+'].invalidReason=null',1)+duplicationUI(i,x)+'</div>';
   }
 
   if(x.type==='journal'){
@@ -1996,50 +2277,7 @@ function renderDetected(){
  }
 
   if(x.type==='sign_plate'){
-    const uv=String(x.technology||'').startsWith('uv_'),film=String(x.technology||'').startsWith('film_');
-    const allowed=signMaterialOptions(x.technology);
-    const options=allowed.map(p=>'<option value="'+p.name.replace(/"/g,'&quot;')+'" '+(x.material===p.name?'selected':'')+'>'+p.name+'</option>').join('');
-    const incompatible=x.material&&!allowed.some(p=>p.name===x.material)?'<option value="'+x.material.replace(/"/g,'&quot;')+'" selected>'+x.material+' · нет тарифа для способа печати</option>':'';
-    const mats='<option value="" '+(!x.material?'selected':'')+'>Выберите материал</option>'+incompatible+options;
-    const methods='<option value="" '+(!uv&&!film?'selected':'')+'>Выберите способ печати</option>'+
-      '<option value="uv" '+(uv?'selected':'')+'>Прямая УФ-печать</option>'+
-      '<option value="film" '+(film?'selected':'')+'>Печать на плёнке + накатка</option>';
-    const variants=uv?[
-       ['uv_standard','Стандартная УФ-печать'],['uv_white','УФ · белый W'],
-       ['uv_cmyk','УФ · CMYK'],['uv_cmykwl','УФ · CMYK+W+L']
-    ]:film?[
-       ['film_360','Плёнка · 360 dpi'],['film_720','Плёнка · 720 dpi'],
-       ['film_720_lam','Плёнка · 720 dpi + ламинация'],['film_1440','Плёнка · 1440 dpi'],
-       ['film_oracal_bg','Oracal · накатка фона'],['film_oracal_applique','Oracal · фон + аппликация'],
-       ['film_double_720_lam','Двухсторонняя · 720 dpi + ламинация']
-    ]:[];
-    const techOpts=variants.map(z=>'<option value="'+z[0]+'" '+(x.technology===z[0]?'selected':'')+'>'+z[1]+'</option>').join('');
-    const mmats=(millingSection().prices_per_m||[]).map(p=>'<option value="'+p.material.replace(/"/g,'&quot;')+'" '+(x.millingMaterial===p.material?'selected':'')+'>'+p.material+' · '+money(p.price)+'/п.м.</option>').join('');
-    let chips='<span class="chip">'+(x.wmm&&x.hmm?Math.round(x.wmm)+'×'+Math.round(x.hmm)+' мм':'размер не указан')+'</span><span class="chip">'+x.qty+' шт.</span>';
-    if(uv)chips+='<span class="chip auto">УФ-печать</span>';
-    else if(film)chips+='<span class="chip auto">Плёнка + накатка</span>';
-    if(x.material)chips+='<span class="chip">'+x.material+'</span>';
-    if(x.isStand&&x.pocketCount)chips+='<span class="chip auto">карманы '+x.pocketFormat+' · '+x.pocketCount+' шт.</span>';
-    if(uv&&x.wmm&&x.hmm){const max=uvSection().max_size_mm||[1200,2300];if(!((x.wmm<=max[0]&&x.hmm<=max[1])||(x.wmm<=max[1]&&x.hmm<=max[0])))chips+='<span class="chip warn">Максимум УФ: '+max[0]+'×'+max[1]+' мм</span>';}
-    if(x.invalidReason)chips+='<span class="chip warn">'+x.invalidReason+'</span>';
-    const switchMethod='detected['+i+'].technology=this.value==="uv"?"uv_standard":this.value==="film"?"film_720":"";signPlateInputChange('+i+')';
-    const switchMaterial='detected['+i+'].material=this.value;detected['+i+'].millingMaterial=millingMaterialFromText(this.value,this.value);signPlateInputChange('+i+')';
-    const standExtra=x.isStand?(
-      '<div class="field"><label>Тип карманов</label><select onchange="detected['+i+'].pocketType=this.value;renderDetected()"><option value="flat_pet" '+(x.pocketType==='flat_pet'?'selected':'')+'>ПЭТ плоские</option><option value="volume_pet" '+(x.pocketType==='volume_pet'?'selected':'')+'>ПЭТ объёмные</option><option value="volume_acrylic" '+(x.pocketType==='volume_acrylic'?'selected':'')+'>Оргстекло объёмные</option></select></div>'+
-      '<div class="field"><label>Формат кармана</label><select onchange="detected['+i+'].pocketFormat=this.value;renderDetected()">'+['A6','A5','A4','A3','A2','A1'].map(v=>'<option '+(x.pocketFormat===v?'selected':'')+'>'+v+'</option>').join('')+'</select></div>'+
-      '<div class="field"><label>Карманы, шт.</label><input type="number" min="0" step="1" value="'+(x.pocketCount||0)+'" onchange="detected['+i+'].pocketCount=Math.max(0,Math.floor(+this.value||0));renderDetected()"></div>'
-    ):'';
-    return '<div class="detected-card"><div class="detected-head"><div><b>'+(x.isStand?'Стенд · расчёт как табличка':'Табличка · единый расчёт')+'</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post">'+
-      '<div class="field"><label>Способ печати</label><select onchange=\''+switchMethod+'\'>'+methods+'</select></div>'+
-      (variants.length?'<div class="field"><label>Вариант печати</label><select onchange="detected['+i+'].technology=this.value;signPlateInputChange('+i+')">'+techOpts+'</select></div>':'')+
-      '<div class="field"><label>Материал</label><select onchange=\''+switchMaterial+'\'>'+mats+'</select></div>'+
-      '<div class="field"><label>Количество, шт.</label><input type="number" min="1" step="1" value="'+(x.qty||1)+'" onchange="detected['+i+'].qty=Math.max(1,Math.floor(+this.value||1));signPlateInputChange('+i+')"></div>'+
-      '<div class="field"><label>Ширина, мм</label><input type="number" min="1" step="1" value="'+(x.wmm||'')+'" onchange="detected['+i+'].wmm=+this.value;signPlateInputChange('+i+')"></div>'+
-      '<div class="field"><label>Высота, мм</label><input type="number" min="1" step="1" value="'+(x.hmm||'')+'" onchange="detected['+i+'].hmm=+this.value;signPlateInputChange('+i+')"></div>'+
-      '<div class="field"><label>Фрезеровка, п.м.</label><input type="number" min="0" step="0.1" value="'+(x.millingMeters||0)+'" onchange="detected['+i+'].millingMeters=+this.value;detected['+i+'].millingRequested=detected['+i+'].millingMeters>0;signPlateInputChange('+i+')"></div>'+
-      '<div class="field"><label>Материал фрезеровки</label><select onchange="detected['+i+'].millingMaterial=this.value"><option value="">Авто / выбрать</option>'+mmats+'</select></div>'+
-      standExtra+
-      '</div></div>';
+    return '<div class="detected-card"><div class="detected-head"><b>'+(x.isStand?'Стенд':'Табличка')+'</b><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div>'+plateEditor(i,x)+'</div>';
   }
 
   if(x.type==='interior_flex'){
@@ -2113,13 +2351,14 @@ function renderDetected(){
     let controls='<div class="post"><div class="field"><label>Технология</label><select onchange="detected['+i+'].technology=this.value;renderDetected()"><option value="" '+(!tech?'selected':'')+'>Выбрать вручную</option><option value="digital" '+(tech==='digital'?'selected':'')+'>Цифровая печать</option><option value="offset-ready" '+(tech==='offset-ready'?'selected':'')+'>Офсет — сборный прайс</option><option value="offset-custom" '+(tech==='offset-custom'?'selected':'')+'>Офсет — свой спуск</option></select></div>'+
     '<div class="field"><label>Красочность</label><select onchange="detected['+i+'].color=this.value;renderDetected()">'+colorOpts+'</select></div>'+
     '<div class="field"><label>Бумага / материал</label><select onchange="detected['+i+'].paperKey=this.value;if(/^\\d+$/.test(this.value))detected['+i+'].density=+this.value;renderDetected()">'+paperOpts+'</select></div></div>';
-    if(tech==='digital')controls+=digitalPostUI(i,x);
+    controls+=opInput('Тираж, шт.',x.qty,'detected['+i+'].qty=+this.value',1);
+    if(tech==='digital')controls+='<details class="more-ops" '+(hasDigitalPost(x)?'open':'')+'><summary>Обработка цифровой печати</summary>'+digitalPostUI(i,x)+'</details>';
     return '<div class="detected-card"><div class="detected-head"><div><b>'+(x.productKind||'Полиграфия')+'</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div>'+controls+'</div>';
   }
 
   if(x.type==='poster'){
     let chips='<span class="chip">'+x.wmm.toFixed(0)+'×'+x.hmm.toFixed(0)+' мм</span><span class="chip">'+x.dpi+' dpi</span><span class="chip">'+x.qty+' шт.</span>';
-    return '<div class="detected-card"><div class="detected-head"><div><b>Постерная бумага</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post"><label class="check"><input type="checkbox" '+(x.edgeCut?'checked':'')+' onchange="detected['+i+'].edgeCut=this.checked"> Резка в край</label><label class="check"><input type="checkbox" '+(x.laminate?'checked':'')+' onchange="detected['+i+'].laminate=this.checked"> Ламинация широкоформатная</label></div></div>';
+    return '<div class="detected-card"><div class="detected-head"><div><b>Постерная бумага</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div>'+wideUI(i,x)+'</div>';
   }
 
   if(x.type==='offset_sticker'){
@@ -2150,33 +2389,121 @@ function renderDetected(){
   if(x.density)chips+='<span class="chip">'+x.density+' гр.</span>';if(x.uv)chips+='<span class="chip auto">УФ CMYK</span>';else if(x.dpi)chips+='<span class="chip">'+x.dpi+' dpi</span>';
   if(layout&&layout.seams)chips+='<span class="chip auto">Склейка автоматически: '+layout.seams+' шв.</span>';
   if(x.grommetCount)chips+='<span class="chip auto">Люверсы: '+x.grommetCount+' шт./изд.</span>';
-  let post='';
-  if(x.type==='banner'){
-   post='<div class="post"><div class="field"><label>Люверсы</label><select onchange="detected['+i+'].grommet=+this.value"><option value="0">Нет</option><option value="200" '+(x.grommet===200?'selected':'')+'>через 200 мм</option><option value="300" '+(x.grommet===300?'selected':'')+'>через 300 мм</option><option value="400" '+(x.grommet===400?'selected':'')+'>через 400 мм</option><option value="500" '+(x.grommet===500?'selected':'')+'>через 500 мм</option></select></div><label class="check"><input type="checkbox" '+(x.wind?'checked':'')+' onchange="detected['+i+'].wind=this.checked"> Ветровые карманы</label><label class="check"><input type="checkbox" '+(x.reinforce?'checked':'')+' onchange="detected['+i+'].reinforce=this.checked"> Усиление края</label><label class="check"><input type="checkbox" '+(x.edgeCut?'checked':'')+' onchange="detected['+i+'].edgeCut=this.checked"> Резка в край</label></div>';
-  } else {
-   const lam=x.lamination||(x.laminate?(x.lamGloss?'gloss':x.lamMatte?'matte':'gloss'):'none');
-   post='<div class="post"><div class="field"><label>Ламинация</label><select onchange="detected['+i+'].lamination=this.value"><option value="none">Нет</option><option value="gloss" '+(lam==='gloss'?'selected':'')+'>Глянец</option><option value="matte" '+(lam==='matte'?'selected':'')+'>Матовая</option></select></div><label class="check"><input type="checkbox" '+(x.edgeCut?'checked':'')+' onchange="detected['+i+'].edgeCut=this.checked"> Резка в край</label><label class="check"><input type="checkbox" '+(x.contour?'checked':'')+' onchange="detected['+i+'].contour=this.checked"> Контурная резка</label></div>';
-  }
+  let post=wideUI(i,x);
   if(x.type==='film')post+='<div class="post">'+filmWorkUI(i,x)+'</div>';
   return '<div class="detected-card"><div class="detected-head"><div><b>'+name+'</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div>'+(x.sizes?detectedSizesUI(x):'')+'<div class="chips">'+chips+'</div>'+post+'</div>';
- }).join('');
+ }).map((html,i)=>html.replace('<button class="btn primary" onclick="addDetected(', '<span class="live-price" id="quote-'+i+'"></span><button id="add-'+i+'" class="btn primary" onclick="addDetected(')).join('');
+ detected.forEach((x,i)=>{if(x.type==='sign_plate')refreshPlate(i);else updateQuote(i)});
 }
-function addDetected(i){
- const x=detected[i];if(!x||x.error||x.type==='unknown'||x.invalidReason)return;
- if(!x.sizes)return addDetectedItem(x);
- const previous=autoItems;autoItems=[];calculatingGroup=true;
- try{
-   for(const size of x.sizes){
-     const before=autoItems.length;addDetectedItem({...x,...size,sizes:undefined});
-     if(autoItems.length!==before+1)return;
+for(const type of ['input','change'])document.getElementById('detected').addEventListener(type,event=>{
+ const card=event.target.closest('.detected-card');
+ if(!card)return;
+ const i=Array.from(document.getElementById('detected').children).indexOf(card);
+ if(i>=0)updateQuote(i);
+});
+function wideLam(x){
+ return widePost(x.lamination==='floor'?'floor_lamination':x.lamination==='orajet'?'wide_lamination_orajet':'wide_lamination_standard');
+}
+function signOps(x){
+ const uv=x.technology.startsWith('uv_');
+ return (signSection().postprocessing||[]).filter(z=>!uv||!['wrapped_background','sign_lamination'].includes(z.id));
+}
+function exactRub(n){return n.toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽'}
+function signExtras(x,base,area){
+ const details=[];
+ let price=0;
+ for(const [j,g] of (x.pockets||[]).entries()){
+   const tariff=standPocketTariff(g.type,g.format);
+   if(!tariff)return {error:'Карманы, строка '+(j+1)+' · выберите формат из прайса'};
+   if(!Number.isSafeInteger(g.count)||g.count<1)return {error:'Карманы, строка '+(j+1)+' · укажите количество'};
+   const count=g.count*(x.basis==='total'?1:x.qty);
+   price+=count*tariff.price;
+   details.push(pocketTypes[g.type]+' '+g.format+' · '+count+' шт. × '+exactRub(tariff.price)+' = '+exactRub(count*tariff.price));
+ }
+ for(const g of x.extras||[]){
+   const op=signOps(x).find(v=>v.id===g.id);
+   if(!op)return {error:'Удалите обработку, несовместимую с выбранной печатью'};
+   if(op.id==='sign_lamination'&&x.technology.includes('lam')){details.push('Ламинация уже входит в печать');continue}
+   if(op.id==='wrapped_background'){price+=base*.1;details.push('Заворот фона · 10% от основы — '+exactRub(base*.1));continue}
+   const units=op.unit==='м2'?area:g.count*x.qty;
+   if(!(units>0)||op.unit==='шт'&&!Number.isInteger(g.count))return {error:op.name+' · укажите количество на изделие'};
+   price+=units*op.price;
+   details.push(op.name+' · '+summaryNumber(units,4)+' '+op.unit+' × '+exactRub(op.price)+' = '+exactRub(units*op.price));
+ }
+ return {details,price};
+}
+function duplicationExtras(x,lay){
+ const p=x.post||{},rows=duplicationSection().postprocessing,details=[];
+ let price=0;
+ const work=[
+   [/Резка/,p.cutPasses&&!lay.cutSale?lay.cutBatches:0],
+   [/Листоподборка/,p.collation?x.qty:0],[/Склейка/,p.blockGlue],
+   [/Нумерация/,p.numbering?x.qty:0],[/скоба/,p.staples*x.qty],[/биг/,p.bigs*x.qty],
+   [/отверстие/,p.holes*x.qty],[/Люверс/,p.eyelets*x.qty],[/Фальцовка/,p.folds*x.qty],
+   [/Фольгирование/,x.foil?lay.printSheets:0]
+ ];
+ if(p.binding&&p.binding!=='none')work.push([new RegExp('пружиной [АA]'+p.binding.slice(-1)),x.qty]);
+ for(const [pattern,n] of work){
+   if(!n)continue;
+   const op=rows.find(o=>pattern.test(o.name));
+   if(!op||n<0||!Number.isInteger(n))return {error:'Проверьте количество и тариф тиражирования'};
+   price+=n*op.price;details.push(op.name+' · '+n+' × '+exactRub(op.price)+' = '+exactRub(n*op.price));
+ }
+ return {price,details};
+}
+function hasDigitalPost(x){
+ return !!(x.lamination&&x.lamination!=='none'||Object.values(x.post||{}).some(v=>v&&v!=='none'));
+}
+function liveQuote(x){
+ if(!x||x.error||x.type==='unknown')return {error:x?.error||'Уточните описание'};
+ if(x.invalidReason)return {error:x.invalidReason};
+ const parts=[];
+ let error='';
+ for(const part of x.sizes?x.sizes.map(s=>({...x,...s,sizes:undefined})):[x]){
+   if(['poly','sign_plate','duplication','poster','film','banner'].includes(part.type)){
+     if(!Number.isSafeInteger(part.qty)||part.qty<1)return {error:'Укажите целый тираж от 1'};
+     if(!(part.w>0&&part.h>0))return {error:'Введите ширину и высоту'};
+     if(part.millingMeters<0)return {error:'Уточните длину фрезеровки'};
+     if(part.type==='poster'&&part.lamination==='floor')return {error:'Напольная ламинация доступна для плёнки'};
+     if(part.type==='banner'&&(part.emptyEyelets||part.grommet<0||part.grommetCount<0||!Number.isInteger(part.grommetCount)))return {error:'Проверьте параметры люверсов'};
+     if(part.type==='poly'&&part.technology!=='digital'&&part.technology&&hasDigitalPost(part))return {error:'Для офсета уточните обработку отдельно. Проверьте параметры цифровой печати.'};
    }
-   const parts=autoItems;
-   previous.push({name:parts[0].name,cost:parts.reduce((sum,p)=>sum+p.cost,0),price:parts.reduce((sum,p)=>sum+p.price,0),
-     costKnown:parts.every(p=>p.costKnown!==false),source:x.source,parsed:JSON.stringify(x),
-     details:parts.flatMap((p,j)=>[summarySize(x.sizes[j])+' · '+x.sizes[j].qty+' шт. — '+money(p.price),...p.details])});
- }finally{autoItems=previous;calculatingGroup=false;renderAuto()}
+   const before=parts.length;
+   calculatePart(part,parts,msg=>{error=msg},()=>{});
+   if(error||parts.length!==before+1)return {error:error||'Проверьте параметры позиции'};
+ }
+ if(!parts.length||parts.some(p=>!Number.isFinite(p.price)||p.price<0))return {error:'Нет подтверждённой суммы'};
+ if(!x.sizes)return parts[0];
+ return {name:parts[0].name,cost:parts.reduce((sum,p)=>sum+p.cost,0),price:parts.reduce((sum,p)=>sum+p.price,0),
+   costKnown:parts.every(p=>p.costKnown!==false),source:x.source,parsed:JSON.stringify(x),
+   details:parts.flatMap((p,j)=>[summarySize(x.sizes[j])+' · '+x.sizes[j].qty+' шт. — '+money(p.price),...p.details])};
 }
-function addDetectedItem(x){
+const addedRows=new WeakMap();
+function addDetected(i){
+ const x=detected[i],item=liveQuote(x);
+ if(item.error){alert(item.error);return}
+ const prev=autoItems.indexOf(addedRows.get(x));
+ if(prev<0)autoItems.push(item);
+ else autoItems[prev]=item;
+ addedRows.set(x,item);
+ renderAuto();
+ updateQuote(i);
+}
+function updateQuote(i){
+ const box=document.getElementById('quote-'+i),x=detected[i];
+ if(!box||!x)return;
+ const item=liveQuote(x);
+ const previous=addedRows.get(x),exists=previous&&autoItems.includes(previous);
+ const same=exists&&!item.error&&previous.parsed===item.parsed;
+ const btn=document.getElementById('add-'+i);
+ if(btn){
+   btn.disabled=!!item.error||!!same;
+   btn.textContent=same?'Добавлено ✓':exists?'Обновить':'Добавить';
+ }
+ box.textContent=item.error||money(item.price);
+ box.dataset.error=item.error?'yes':'no';
+}
+function calculatePart(x,autoItems,alert,renderAuto){
  const details=[];let cost=0,price=0,name='';
  if(x.type==='installation_work'){
    const calc=installationCalc(x);if(calc.error){alert(calc.error);return}
@@ -2322,7 +2649,9 @@ function addDetectedItem(x){
    details.push('печать: '+lay.printSheets+' лист. × '+money(rate)+' — '+money(print));
    details.push('материал: '+lay.printSheets+' лист. × '+money(paper)+' — '+money(mat));
    if(cut)details.push('резка: '+lay.cutBatches+' пакет(а) до 250 печатных листов × '+money(lay.cutRate)+' — '+money(cut)+' · все проходы включены');
-   details.push('итого — '+money(price));
+   const extra=duplicationExtras(x,lay);
+   if(extra.error){alert(extra.error);return}
+   price+=extra.price;details.push(...extra.details,'итого — '+money(price));
    autoItems.push({name,cost,price,costKnown:false,details,source:x.source,parsed:JSON.stringify(x)});renderAuto();return;
  }
 
@@ -2516,11 +2845,9 @@ function addDetectedItem(x){
      price+=millSale;details.push('фрезеровка '+x.millingMeters+' п.м. × '+money(r.price)+'/п.м. — '+money(raw)+(x.millingAutoPerimeter?' · автоматически по периметру':''));
      addMinimumRecommendation(details,'фрезеровки',millingSection().minimum_order_rub||500,raw);
    }
-   if(x.isStand&&x.pocketCount){
-     const pocket=standPocketTariff(x.pocketType,x.pocketFormat);
-     if(pocket){const ps=Number(x.pocketCount)*pocket.price;price+=ps;details.push(pocket.name+' '+x.pocketFormat+': '+x.pocketCount+' шт. × '+money(pocket.price)+' — '+money(ps))}
-     else details.push('⚠ для выбранного типа/формата кармана нет готовой цены в прайсе');
-   }
+   const extra=signExtras(x,baseSale,totalArea);
+   if(extra.error){alert(extra.error);return}
+   price+=extra.price;details.push(...extra.details);
    details.push('себестоимость таблички/стенда: не задана отдельной итоговой строкой в прайсе');
    autoItems.push({name,cost,price,costKnown:false,details,source:x.source,parsed:JSON.stringify(x)});renderAuto();return;
  }
@@ -2593,7 +2920,7 @@ function addDetectedItem(x){
    if(!rate){alert('Для постера '+x.dpi+' dpi нет подтверждённой цены в прайсе.');return}
    name='Постер '+x.dpi+' dpi';const printSale=area*rate;price=printSale;cost=area*costRate;details.push('печать '+(x.contour?area.toFixed(4):area.toFixed(2))+' м² × '+money(rate)+'/м² — '+money(printSale));addMinimumRecommendation(details,'печати постера',wideFormatSection().minimums_rub?.poster||149,printSale);
    const cut=widePost('cut_edge');if(x.edgeCut){cost+=per*Number(cut?.cost||20)*x.qty;price+=per*Number(cut?.price||22)*x.qty;details.push('резка в край '+(per*x.qty).toFixed(2)+' п.м. × '+money(Number(cut?.price||22))+'/п.м. — '+money(per*Number(cut?.price||22)*x.qty))}
-   if(x.laminate){const lam=widePost('wide_lamination_standard'),ls=area*Number(lam?.price||274);price+=ls;cost+=area*Number(lam?.cost||54.78);details.push('ламинация '+area.toFixed(2)+' м² × '+money(Number(lam?.price||274))+'/м² — '+money(ls));addMinimumRecommendation(details,'ламинации',wideFormatSection().minimums_rub?.wide_lamination||199,ls)}
+   if(x.laminate){const lam=wideLam(x),ls=area*Number(lam?.price||274);price+=ls;cost+=area*Number(lam?.cost||54.78);details.push('ламинация '+wideLam(x).name+' · '+area.toFixed(2)+' м² × '+money(Number(lam?.price||274))+'/м² — '+money(ls));addMinimumRecommendation(details,'ламинации',wideFormatSection().minimums_rub?.wide_lamination||199,ls)}
    autoItems.push({name,cost,price,details,source:x.source,parsed:JSON.stringify(x)});renderAuto();return;
  }
 
@@ -2611,6 +2938,7 @@ function addDetectedItem(x){
  }
 
  if(x.type==='film'&&x.uv){
+   if(x.mountingFilm||x.laminate||(x.lamination&&x.lamination!=='none')){alert('Уточните обработку УФ-плёнки отдельно.');return}
    const rawArea=x.w*x.h*x.qty,per=2*(x.w+x.h),prod=wideProduct(x.productId||'film_white');
    const uvRow=(uvSection().print_only||[]).find(z=>/CMYK без материала/i.test(z.name||'')),uvRate=Number(uvRow?.price_per_m2||1999);
    const printSale=rawArea*uvRate;
@@ -2649,11 +2977,16 @@ function addDetectedItem(x){
   }
   const glue=widePost(x.reinforce?'banner_rope':'banner_gluing');
   if(lay.seams>0){const len=lay.seams*lay.seamLength*x.qty;cost+=len*Number(glue?.cost||69);price+=len*Number(glue?.price||76);details.push((x.reinforce?'проклейка с верёвкой ':'склейка ')+len.toFixed(2)+' п.м. × '+money(Number(glue?.price||76))+' — '+money(len*Number(glue?.price||76)))}
-  const gr=widePost('grommet_10');
+  const gr=widePost(x.diameter===12?'grommet_12':'grommet_10');
   if(x.grommetCount){const count=x.grommetCount*x.qty;cost+=count*Number(gr?.cost||17);price+=count*Number(gr?.price||19);details.push('люверсы '+count+' шт. × '+money(Number(gr?.price||19))+' — '+money(count*Number(gr?.price||19))+' ('+x.grommetCount+' на изделие)')}
   else if(x.grommet){const count=Math.ceil(per/(x.grommet/1000))*x.qty;cost+=count*Number(gr?.cost||17);price+=count*Number(gr?.price||19);details.push('люверсы '+count+' шт. × '+money(Number(gr?.price||19))+' — '+money(count*Number(gr?.price||19))+' / '+x.grommet+' мм')}
   const wind=widePost('wind_pocket');if(x.wind){const pockets=Math.ceil(per/1.5)*x.qty;cost+=pockets*Number(wind?.cost||22);price+=pockets*Number(wind?.price||24);details.push('ветровые карманы '+pockets+' шт. × '+money(Number(wind?.price||24))+' — '+money(pockets*Number(wind?.price||24)))}
   if(x.reinforce&&lay.seams===0){const rope=widePost('banner_rope');cost+=per*Number(rope?.cost||80)*x.qty;price+=per*Number(rope?.price||88)*x.qty;details.push('проклейка с верёвкой '+(per*x.qty).toFixed(2)+' п.м. × '+money(Number(rope?.price||88))+' — '+money(per*Number(rope?.price||88)*x.qty))}
+  if(x.glue&&!x.reinforce){
+    const rate=widePost('banner_gluing');
+    price+=per*x.qty*rate.price;cost+=per*x.qty*rate.cost;
+    details.push('Проклейка периметра '+summaryNumber(per*x.qty)+' п.м. — '+money(per*x.qty*rate.price));
+  }
   const cut=widePost('cut_edge');if(x.edgeCut){const cutLen=per*x.qty,cutRate=Number(cut?.price||22),cutSale=cutLen*cutRate;cost+=cutLen*Number(cut?.cost||20);price+=cutSale;details.push('резка в край '+cutLen.toFixed(2)+' п.м. × '+money(cutRate)+'/п.м. — '+money(cutSale))}
  } else {
   const prod=wideProduct(x.productId||'film_white');
@@ -2666,23 +2999,27 @@ function addDetectedItem(x){
   if((x.productId||'film_white')==='film_white'&&x.dpi===720&&x.contour){
     const cfg=lam!=='none'?combo.white_film_720_contour_lamination:combo.white_film_720_contour;
     const contourRate=Number((catalogData?.sections?.plotter_cut?.work||[]).find(z=>/Контурная резка после печати/i.test(z.name||''))?.price||990);
-    const lamRate=lam!=='none'?Number(widePost('wide_lamination_standard')?.price||274):0;
+    const lamRate=lam!=='none'?Number(wideLam(x)?.price||274):0;
     const printSale=area*rate,lamSale=area*lamRate,contourSale=area*contourRate;
     price=printSale+lamSale+contourSale;addMinimumRecommendation(details,'печати + контурной резки',cfg?.minimum_order_rub||0,price);
     cost=area*Number(cfg?.cost_per_m2||costRate);
     details.push('печать '+area.toFixed(4)+' м² × '+money(rate)+'/м² — '+money(printSale));
-    if(lamSale)details.push('ламинация '+area.toFixed(4)+' м² × '+money(lamRate)+'/м² — '+money(lamSale));
+    if(lamSale)details.push('ламинация '+wideLam(x).name+' · '+area.toFixed(4)+' м² × '+money(lamRate)+'/м² — '+money(lamSale));
     details.push('контурная резка '+area.toFixed(4)+' м² × '+money(contourRate)+'/м² — '+money(contourSale));
   }else{
     const printSale=area*rate;
     price=printSale;cost=area*costRate;
     details.push('печать '+area.toFixed(2)+' м² × '+money(rate)+'/м² — '+money(printSale));addMinimumRecommendation(details,'печати на плёнке',wideFormatSection().minimums_rub?.film||299,printSale);
-    if(lam!=='none'){const lp=widePost('wide_lamination_standard'),ls=area*Number(lp?.price||274);price+=ls;cost+=area*Number(lp?.cost||54.78);details.push('ламинация '+area.toFixed(2)+' м² × '+money(Number(lp?.price||274))+'/м² — '+money(ls));addMinimumRecommendation(details,'ламинации',wideFormatSection().minimums_rub?.wide_lamination||199,ls)}
+    if(lam!=='none'){const lp=wideLam(x),ls=area*Number(lp?.price||274);price+=ls;cost+=area*Number(lp?.cost||54.78);details.push('ламинация '+wideLam(x).name+' · '+area.toFixed(2)+' м² × '+money(Number(lp?.price||274))+'/м² — '+money(ls));addMinimumRecommendation(details,'ламинации',wideFormatSection().minimums_rub?.wide_lamination||199,ls)}
     if(x.contour){const plot=catalogData?.sections?.plotter_cut,work=(plot?.work||[]).find(z=>/Контурная резка наклеек/.test(z.name||''));const cs=area*Number(work?.price||990);price+=cs;details.push('контурная резка '+area.toFixed(4)+' м² × '+money(Number(work?.price||990))+'/м² — '+money(cs));addMinimumRecommendation(details,'контурной резки',work?.minimum||399,cs)}
     else if(x.edgeCut){const cut=widePost('cut_edge'),cutLen=per*x.qty,cutRate=Number(cut?.price||22),cutSale=cutLen*cutRate;price+=cutSale;cost+=cutLen*Number(cut?.cost||20);details.push('резка в край '+cutLen.toFixed(2)+' п.м. × '+money(cutRate)+'/п.м. — '+money(cutSale))}
   }
  }
- autoItems.push(withFilmWork({name,cost,price,details,source:x.source,parsed:JSON.stringify(x)}));renderAuto();
+ if(x.type==='film'&&x.mountingFilm){
+   const mounting=widePost('mounting_film');
+   price+=area*mounting.price;details.push('Монтажная плёнка '+summaryNumber(area)+' м² — '+money(area*mounting.price));
+ }
+ autoItems.push(withFilmWork({name,cost,price,costKnown:!(x.mountingFilm||['floor','orajet'].includes(x.lamination)),details,source:x.source,parsed:JSON.stringify(x)}));renderAuto();
 }
 function summaryNumber(v,digits=2){
  const x=Number(v||0);if(!Number.isFinite(x))return '';
@@ -2713,6 +3050,8 @@ function autoSummaryLabel(item){
    const post=[];
    if(x.grommetCount)post.push('люверсами '+x.grommetCount+' шт.');
    else if(x.grommet)post.push('люверсами через '+x.grommet+' мм');
+    if((x.grommet||x.grommetCount)&&x.diameter)post.push('Ø '+x.diameter+' мм');
+    if(x.glue&&!x.reinforce)post.push('проклейкой периметра');
    if(x.wind)post.push('ветровыми карманами');
    if(x.reinforce)post.push('усилением края');
    if(x.edgeCut)post.push('резкой в край');
@@ -2728,7 +3067,9 @@ function autoSummaryLabel(item){
    if(Number(x.qty||1)>1)label+=' · '+x.qty+' шт.';
    const post=[];
    const lam=x.lamination||(x.laminate?(x.lamMatte?'matовая ламинация':x.lamGloss?'глянцевая ламинация':'ламинация'):'');
-   if(lam&&lam!=='none')post.push(lam==='gloss'?'глянцевая ламинация':lam==='matte'?'матовая ламинация':String(lam).includes('ламинац')?lam:'ламинация');
+   if(x.mountingFilm)post.push('монтажная плёнка');
+   if(['floor','orajet'].includes(lam))post.push(wideLam(x).name);
+   else    if(lam&&lam!=='none')post.push(lam==='gloss'?'глянцевая ламинация':lam==='matte'?'матовая ламинация':String(lam).includes('ламинац')?lam:'ламинация');
    if(x.contour)post.push('контурная резка');
    else if(x.edgeCut)post.push('резка в край');
    if(x.uv)post.push('УФ-печать');
@@ -2739,7 +3080,8 @@ function autoSummaryLabel(item){
  }
  if(x.type==='poster'){
    let label='Постер'+(summarySize(x)?' '+summarySize(x):'')+(x.dpi?' · '+x.dpi+' dpi':'');
-   const post=[];if(x.laminate)post.push('ламинация');if(x.edgeCut)post.push('резка в край');
+   if(x.qty>1)label+=' · '+x.qty+' шт.';
+   const post=[];if(x.laminate)post.push(wideLam(x).name);if(x.edgeCut)post.push('резка в край');
    if(post.length)label+=' · '+post.join(', ');
    return label;
  }
@@ -2762,8 +3104,9 @@ function autoSummaryLabel(item){
    let label=(x.isStand?'Стенд':'Табличка')+(x.material?' '+x.material:'')+(summarySize(x)?' '+summarySize(x):'');
    if(Number(x.qty||1)>1)label+=' · '+x.qty+' шт.';
    if(String(x.technology||'').startsWith('uv_'))label+=' · УФ-печать';
-   else if(String(x.technology||'').startsWith('film_'))label+=' · плёнка + накатка';
-   if(x.pocketCount)label+=' · карманы '+x.pocketFormat+' '+x.pocketCount+' шт.';
+   else if(String(x.technology||'').startsWith('film_'))label+=' · '+(plateTech[x.technology]||'плёнка + накатка');
+   if(x.pockets?.length)label+=' · карманы '+(x.basis==='each'?'на стенд':'всего')+' — '+x.pockets.map(p=>p.format+' '+pocketTypes[p.type]+' × '+p.count).join(', ');
+   if(x.extras?.length)label+=' · '+x.extras.map(p=>{const op=signOps(x).find(z=>z.id===p.id);return op.name+(op.unit==='шт'||op.unit==='п.м.'?' × '+p.count+' '+op.unit+'/изд.':'')}).join(', ');
    if(x.edging)label+=' · кантик '+x.edging;
    if(x.notchCount)label+=' · выемка '+x.notchCount+' шт.';
    if(x.millingMeters)label+=' · фрезеровка '+summaryNumber(x.millingMeters)+' п.м.';
@@ -2776,20 +3119,34 @@ function autoSummaryLabel(item){
    return label;
  }
  if(x.type==='frame_make')return (x.frameName||'Рама')+(summarySize(x)?' '+summarySize(x):'')+(Number(x.qty||1)>1?' · '+x.qty+' шт.':'');
+ if(x.type==='poly'||x.type==='duplication'){
+   const post=x.post||{},ops=[];
+   for(const [k,label] of Object.entries({cutPasses:'резка',bigs:'биговка',folds:'фальцовка',staples:'скобы',holes:'отверстия',eyelets:'люверсы',blockGlue:'блоки',tape:'скотч'})){
+     if(post[k])ops.push(label+' × '+post[k]);
+   }
+   if(post.round)ops.push('скругление');
+   if(post.collation)ops.push('листоподборка');
+   if(post.numbering)ops.push('нумерация');
+   if(post.binding&&post.binding!=='none')ops.push('переплёт '+post.binding);
+   if(x.foil)ops.push('фольгирование');
+   if(x.lamination&&x.lamination!=='none')ops.push(({gloss:'глянцевая ламинация',matte:'матовая ламинация',soft_touch:'Soft Touch'})[x.lamination]||'ламинация '+x.lamination);
+   return [item.name,x.format?'':summarySize(x),x.qty+' шт.',...ops].filter(Boolean).join(' · ');
+ }
  return String(item.source||item.name||'Позиция').replace(/\s+/g,' ').trim();
 }
+function quoteHtml(v){return String(v).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c])}
 function renderAuto(){
  if(calculatingGroup)return;
- document.getElementById('autoRows').innerHTML=autoItems.length?autoItems.map((x,i)=>'<tr><td><b>'+x.name+'</b><br><button class="flagbtn" onclick="openError('+i+')">⚑ Ошибка</button></td><td>'+x.details.join('<br>')+'</td><td class="right">'+(x.costKnown===false?'—':money(x.cost))+'</td><td class="right">'+money(x.price)+'</td><td><button class="btn danger" onclick="removeAuto('+i+')">×</button></td></tr>').join(''):'<tr><td colspan="5" class="note">Пока нет позиций. Введите заказ обычным текстом выше.</td></tr>';
+ document.getElementById('autoRows').innerHTML=autoItems.length?autoItems.map((x,i)=>'<tr><td><b>'+quoteHtml(x.name)+'</b><br><button class="flagbtn" onclick="openError('+i+')">⚑ Ошибка</button></td><td>'+x.details.map(quoteHtml).join('<br>')+'</td><td class="right">'+(x.costKnown===false?'—':money(x.cost))+'</td><td class="right">'+money(x.price)+'</td><td><button class="btn danger" onclick="removeAuto('+i+')">×</button></td></tr>').join(''):'<tr><td colspan="5" class="note">Пока нет позиций. Введите заказ обычным текстом выше.</td></tr>';
  const summary=document.getElementById('autoSummaryItems');
  if(summary){
-   summary.innerHTML=autoItems.length?autoItems.map(x=>'<div class="summary-item"><span class="summary-item-name">'+autoSummaryLabel(x)+'</span><span class="summary-item-price">— '+money(x.price)+'</span></div>').join(''):'<div class="summary-items-empty">Позиции появятся после добавления в расчёт.</div>';
+   summary.innerHTML=autoItems.length?autoItems.map(x=>'<div class="summary-item"><span class="summary-item-name">'+quoteHtml(autoSummaryLabel(x))+'</span><span class="summary-item-price">— '+money(x.price)+'</span></div>').join(''):'<div class="summary-items-empty">Позиции появятся после добавления в расчёт.</div>';
  }
  const total=autoItems.reduce((sum,x)=>sum+x.price,0);
  document.getElementById('autoFinal').textContent=money(total);
  if(embeddedOrderDemo)document.getElementById('useOrderPositions').disabled=!autoItems.length;
 }
-function removeAuto(i){autoItems.splice(i,1);renderAuto()}
+function removeAuto(i){autoItems.splice(i,1);renderAuto();renderDetected()}
 let errorTarget=null,errorContext=null;
 function readErrors(){try{return JSON.parse(localStorage.getItem('printirk-calc-errors')||'[]')}catch(e){return []}}
 function renderErrors(){const list=readErrors(),box=document.getElementById('errorList'),empty=document.getElementById('errorEmpty');empty.style.display=list.length?'none':'block';box.innerHTML=list.slice().reverse().map(e=>'<div class="error-row"><div><b>'+new Date(e.date).toLocaleString('ru-RU')+'</b><small style="display:block">'+(e.manager||'Менеджер')+' · '+(e.version||'')+'</small></div><div><span class="chip '+(e.status==='Исправлена'?'auto':'warn')+'">'+(e.status||'Новая')+'</span><small style="display:block;margin-top:5px">'+e.type+'</small></div><div><b>'+e.source+'</b><small style="display:block"><b>Должно быть:</b> '+(e.expected||'—')+'</small><small style="display:block">'+(e.comment||'')+'</small></div><div>'+e.item+'<small style="display:block">'+e.total+' · '+(e.sync==='google'?'Google':'локально')+'</small></div></div>').join('')}
@@ -2876,7 +3233,8 @@ document.getElementById('saveError').onclick=async()=>{
 }
 document.getElementById('exportErrors').onclick=()=>{const rows=readErrors(),headers=['date','version','status','manager','office','type','source','item','price','cost','total','expected','comment','details','parsed','sync'];const esc=v=>'"'+String(v??'').replaceAll('"','""')+'"';const csv='\ufeff'+headers.join(';')+'\n'+rows.map(r=>headers.map(h=>esc(r[h])).join(';')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='printirk_calc_errors.csv';a.click();URL.revokeObjectURL(a.href)}
 renderErrors();
-document.getElementById('recognizeBtn').onclick=recognize;renderAuto();
+renderAuto();
+if(!embeddedOrderDemo&&new URLSearchParams(location.search||'').get('view')==='auto')goAuto();
 if(embeddedOrderDemo){
  document.body.classList.add('order-demo-embed');
  document.getElementById('exportOrderPositions').hidden=false;
@@ -2886,7 +3244,7 @@ if(embeddedOrderDemo){
      const parsed=JSON.parse(item.parsed||'{}');
      const label=autoSummaryLabel(item);
      const spec=item.source&&item.source!==label?label+'\nИсходное ТЗ: '+item.source:label;
-     return {name:label,spec,quantity:Number(parsed.qty)||1,amount:Math.ceil(Number(item.price)||0)*100};
+     return {name:label,spec,quantity:Number(parsed.qty)||1,amount:roundSale(item.price)*100};
    });
    window.parent.postMessage({type:'printirk:orders-positions',token:ordersDemoToken,version:CALC_VERSION,positions},location.origin);
  };
