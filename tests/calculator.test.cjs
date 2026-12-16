@@ -551,3 +551,91 @@ test('error flag sends the current draft to the shared log even before adding an
  assert.match(c.run('errorContext.details[0]'),/Вивак/);
  assert.equal(c.run('errorContext.name'),'Карманы');
 });
+
+test('3.6: all 19 design lines appear in search, fixed rates and variations match the price sheet',async()=>{
+ const c=await calculator();
+ assert.equal(c.run("catalogIndex.filter(r=>r.sectionKey==='design').length"),19);
+ const cases=[
+  ['Макет визитки односторонний',399],['Дизайн визиток 4+4',599],['Дизайн карманного календарика',799],
+  ['Дизайн календаря-домика 12 месяцев',7470],['Макет буклета А4',1590],['Дизайн приглашения 1 сторона',700],
+  ['Макет флаера 2 стороны',1000],['Макет листовки А4 4+0',800],['Листовка А5 дизайн 4+4',1200],
+  ['Дизайн афиши А3 4+0',1000],['Макет плаката А2 двухсторонний',1400],['Дизайн объявления ч/б',400],
+  ['Макет на кружку',600],['Дизайн футболки',600],['Макет дисконтной карты',599],['Макет этикетки',990],
+  ['Дизайн баннера картинки + текст + лого',1590],['Дизайн баннера только текст',590],['Макет текст на авто',590],
+  ['Редизайн от 2500 руб',750],['Правки макета 1500 ₽',450],['Вёрстка книги 12 страниц',2400],
+  ['2 макета визиток 4+0',798],['Дизайн листовки А5 4+0 1000 шт',800]
+ ];
+ for(const [t,price] of cases){
+   const [x]=await c.recognize(t);
+   assert.equal(x.type,'design',t);
+   const q=c.run('liveQuote(detected[0])');
+   assert.equal(q.price,price,t+' '+q.error);
+   assert.equal(q.costKnown,false);
+ }
+});
+test('3.6: agreed prices are never inferred and must be within the tariff',async()=>{
+ const c=await calculator();
+ for(const [t,min,max,total] of [['Разработка логотипа 2 варианта',7000,20000,7000],['Дизайн квартального календаря',1500,4500,1500],
+   ['Макет обложки каталога',1800,0,1800],['Дизайн и вёрстка книги 10 стр',490,0,6900]]){
+   await c.recognize(t);
+   assert.ok(c.run('liveQuote(detected[0]).error'),t);
+   assert.match(c.elements.get('detected').innerHTML,/Согласовано/);
+   assert.ok(c.run('detected[0].agreed='+(min-1)+';liveQuote(detected[0]).error'));
+   if(max)assert.ok(c.run('detected[0].agreed='+(max+1)+';liveQuote(detected[0]).error'));
+   assert.equal(c.run('detected[0].agreed='+min+';liveQuote(detected[0]).price'),total);
+ }
+ c.run('detected[0].agreed=600');
+ assert.equal(c.addAll()[0].price,8000);
+ assert.match(c.run('autoSummaryLabel(autoItems[0])'),/10 стр/);
+ c.run("changeDesign(0,'logo')");
+ assert.equal(c.run('detected[0].agreed'),0);
+});
+test('3.6: ready artwork is not a paid design, mixed jobs use separate lines and required fields block add',async()=>{
+ const c=await calculator();
+ for(const t of ['Баннер 440 г 1000х1000 мм макет готов','Баннер 440 г 1000х1000 мм без дизайна','Печать баннера 1х1 м по готовому макету']){
+   assert.equal((await c.recognize(t))[0].type,'banner',t);
+ }
+ for(const t of ['Дизайн','Макет листовки','Дизайн буклета А3','Дизайн баннера','Редизайн','Вёрстка','Дизайн календарь домик 13 месяцев']){
+   await c.recognize(t);assert.equal(c.addAll().length,0,t);
+ }
+ const items=await c.recognize('Дизайн баннера текст\nБаннер 440 г 1000х1000 мм');
+ assert.deepEqual(items.map(x=>x.type),['design','banner']);
+ assert.equal(c.addAll().length,2);
+ assert.equal(c.run('autoItems[0].price'),590);
+});
+test('design suggestions, manual choices and continuing the same specification',async()=>{
+ const c=await calculator();
+ await c.recognize('Макет');
+ assert.match(c.elements.get('detected').innerHTML,/Услуга по прайсу/);
+ assert.ok(c.run("quickCompletionChoices(quickSpecScope('Макет'),quickSpecContext('Макет')).some(v=>v.value==='визитки')"));
+ c.run("changeDesign(0,'card')");
+ await c.recognize('Макет 4+4');
+ assert.equal(c.run('liveQuote(detected[0]).price'),599);
+ await c.recognize('Макет буклета А4');
+ assert.equal(c.run('liveQuote(detected[0]).price'),1590);
+});
+test('3.8 and 3.2: last reached tier, format and production',async()=>{
+ const c=await calculator();
+ for(const [t,price] of [['Блокнот А5 30 пустых листов 20 шт',3060],['Блокнот А5 50 листов ч/б 100 шт',12000],
+  ['Блокноты А6 30 листов без печати 10 шт',1090],['Папка А4 4+0 свое производство 150 шт',12750],
+  ['Папка А4 перезаказ 4+0 200 шт',22400],['Папка А4 4+4 100 шт',22400],
+  ['Дисконтные карты 10 шт',330],['1000 дисконтных карт',31000]]){
+   await c.recognize(t);assert.equal(c.run('liveQuote(detected[0]).price'),price,t);
+ }
+ for(const t of ['Блокнот А5 50 листов 20 шт','Блокнот А6 50 листов ч/б 100 шт','Папка А4 4+0 100 шт','Папка А5 4+4 100 шт','Блокнот А5 30 пустых листов 9 шт','Дисконтные карты 5 шт','Воблеры 100 шт Ø100 мм','Визитницы 100 шт','Термотрансферные этикетки 50х50 мм 100 шт']){
+   await c.recognize(t);assert.ok(c.run('liveQuote(detected[0]).error'),t);
+ }
+ assert.equal(c.run("catalogIndex.filter(r=>r.sectionKey==='notepads').length"),12);
+ assert.equal(c.run("catalogIndex.filter(r=>r.sectionKey==='wobblers').length"),0);
+});
+test('1.5: edging and mounting components cannot silently disappear from an estimate',async()=>{
+ const c=await calculator(),line='Стенд 1000х1000 мм ПВХ 3 мм';
+ await c.recognize(line);const base=c.run('liveQuote(detected[0]).price');
+ for(const [addon,price] of [['багет Nelsen 6 п.м.',3630],['профиль ПВХ 2 п.м.',380],['брусок 4 п.м.',572],['комплект креплений для багета 1 шт',253],['трос 2 м',34]]){
+   await c.recognize(line+', '+addon);
+   assert.equal(c.run('liveQuote(detected[0]).price'),base+price,addon);
+ }
+ for(const addon of ['багет Nelsen','профиль ПВХ','тюбинг']){
+   await c.recognize(line+', '+addon);assert.ok(c.run('liveQuote(detected[0]).error'),addon);
+ }
+});
