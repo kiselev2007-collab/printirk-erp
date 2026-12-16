@@ -251,7 +251,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 </div>
 
 <script>
-const CALC_VERSION='digital-posters-2026-12-16.45';
+const CALC_VERSION='digital-posters-2026-12-16.46';
 const ordersDemoToken=new URLSearchParams(location.search||'').get('ordersDemo');
 const embeddedOrderDemo=Boolean(ordersDemoToken&&typeof window!=='undefined'&&window.parent!==window
   &&document.referrer&&new URL(document.referrer).origin===location.origin);
@@ -1893,7 +1893,21 @@ function applyQuickSpec(event){
 }
 quickSpecOrder.addEventListener('input',()=>{refreshQuickSpec(true);recognize()});
 for(const event of ['click','focus','select'])quickSpecOrder.addEventListener(event,()=>refreshQuickSpec(true));
-quickSpecOrder.addEventListener('blur',()=>{document.getElementById('quickSuggestions').hidden=true});
+// Collapsing suggestions on pointer blur moves the clicked card before mouseup.
+const specView=document.getElementById('autoView');
+let deferSpecClose=false;
+function hideSpecChoices(){
+ deferSpecClose=false;
+ quickIndex=-1;
+ document.getElementById('quickSuggestions').hidden=true;
+}
+specView.addEventListener('pointerdown',event=>{
+ deferSpecClose=document.activeElement===quickSpecOrder&&!event.target.closest('#orderText,#quickSuggestions');
+},true);
+specView.addEventListener('click',()=>{if(deferSpecClose)hideSpecChoices()},true);
+specView.addEventListener('pointercancel',()=>{deferSpecClose=false},true);
+quickSpecOrder.addEventListener('focus',()=>{deferSpecClose=false});
+quickSpecOrder.addEventListener('blur',()=>{if(!deferSpecClose)hideSpecChoices()});
 document.getElementById('quickSuggestions').addEventListener('mousedown',e=>e.preventDefault());
 quickSpecOrder.addEventListener('keydown',event=>{
  const box=document.getElementById('quickSuggestions');
