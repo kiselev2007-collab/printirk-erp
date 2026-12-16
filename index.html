@@ -66,6 +66,12 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 .edit-grid,.finish-line,.finish-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
 .edit-grid>label{flex:1 1 155px}
 .edit-grid.sizes>label{flex:1 1 105px}
+#autoView .detected-head .flagbtn{white-space:nowrap;cursor:pointer}
+#autoView .finish-line:has(.pocket-variant){display:flex;flex-wrap:wrap}
+#autoView .finish-line .pocket-variant{flex:2 1 194px}
+#autoView .finish-line .pocket-variant select{width:100%}
+#autoView .finish-line:has(.pocket-variant) label:first-child{flex:1 1 118px}
+#autoView .finish-line:has(.pocket-variant) label:nth-child(3){flex:1 1 80px}
 #detected label:not(.check){display:grid;gap:5px;color:#53647b;font-size:12px;font-weight:600;min-width:0}
 #detected input:not([type=checkbox]),#detected select{min-width:0;max-width:100%;border:1px solid #d4dce8;background:white;border-radius:8px;padding:9px 7px;color:#172033;font-size:14px;font-weight:500}
 #detected select:focus,#detected input:focus{outline:2px solid #db4383;outline-offset:1px}
@@ -128,6 +134,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 <span class="type-hint">Каждое изделие с новой строки</span>
 </div>
 <div class="quick-suggestions" id="quickSuggestions" role="listbox" aria-label="Подсказки для текущей строки ТЗ" hidden></div>
+<div id="reportStatus" role="status" class="note" hidden></div>
 <div class="detected" id="detected"></div>
 </div>
 <div class="panel" style="margin-top:16px">
@@ -199,6 +206,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 <div class="modalback" id="errorModal">
   <div class="modal">
     <h3>Сообщить об ошибке</h3>
+    <div id="reportItem" class="note" style="overflow-wrap:anywhere"></div>
     <div class="field"><label>Тип ошибки</label>
       <select id="errorType">
         <option>Неправильно распознана продукция</option>
@@ -222,7 +230,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 </div>
 
 <script>
-const CALC_VERSION='inline-spec-2026-12-16.47';
+const CALC_VERSION='banner-pockets-2026-12-16.48';
 const ordersDemoToken=new URLSearchParams(location.search||'').get('ordersDemo');
 const embeddedOrderDemo=Boolean(ordersDemoToken&&typeof window!=='undefined'&&window.parent!==window
   &&document.referrer&&new URL(document.referrer).origin===location.origin);
@@ -252,7 +260,7 @@ document.querySelectorAll('.nav button[data-view]').forEach(btn=>btn.onclick=()=
 
 let catalogData=null,catalogIndex=[];
 let errorLogConfig={enabled:false,endpoint:'',sheetName:'Журнал ошибок'};
-fetch('data/error_log_config.json').then(r=>r.ok?r.json():{}).then(cfg=>{
+const errorLogReady=fetch('data/error_log_config.json').then(r=>r.ok?r.json():{}).then(cfg=>{
   errorLogConfig={...errorLogConfig,...cfg};
   const el=document.getElementById('sharedLogStatus');
   if(el)el.textContent=errorLogConfig.enabled&&errorLogConfig.endpoint?'Общий журнал: подключён':'Общий журнал: ожидает подключения';
@@ -539,7 +547,7 @@ function openCatalogSection(key,button){
 document.getElementById('closePriceSection').onclick=()=>{document.getElementById('priceSectionDetail').style.display='none';document.querySelectorAll('.catbtn').forEach(b=>b.classList.remove('active'))};
 renderPriceMenu();
 
-const catalogReady=fetch('data/catalog_v1.json').then(r=>r.json()).then(data=>{catalogData=data;buildCatalogIndex(data);renderPriceMenu();const b=document.querySelector('.top .badge');if(b)b.textContent='Прайс · '+catalogIndex.length+' позиций в поиске';return data}).catch(()=>null);
+const catalogReady=fetch('data/catalog_v1.json',{cache:'no-cache'}).then(r=>r.json()).then(data=>{catalogData=data;buildCatalogIndex(data);renderPriceMenu();const b=document.querySelector('.top .badge');if(b)b.textContent='Прайс · '+catalogIndex.length+' позиций в поиске';return data}).catch(()=>null);
 function searchCatalog(){
  const q=norm(document.getElementById('catalogSearch').value),box=document.getElementById('searchResults'),rows=document.getElementById('resultRows');
  if(!q){box.classList.remove('active');return}
@@ -790,14 +798,35 @@ function standPocketTariff(type,format){
  const price=Number(grp.prices?.[format]||0);
  return price?{price,name:grp.name||'Карман'}:null;
 }
-const pocketTypes={flat_pet:'ПЭТ плоский',volume_pet:'ПЭТ объёмный',volume_acrylic:'Оргстекло объёмное'};
+const pocketTypes={flat_pet:'ПЭТ плоский',volume_pet:'ПЭТ объёмный',volume_acrylic:'Оргстекло объёмное',business:'Под визитки',booklet:'Под буклет',calendar:'Под календарики'};
+function specialPocket(s){
+ if(/визит|визикт/.test(s)){
+   const vivak=/вивак|vivak|15\s*мм/.test(s);
+   const acrylic=/оргстекл|акрил|20\s*мм/.test(s);
+   return {type:'business',format:vivak===acrylic?'':vivak?'Вивак 15 мм':'Оргстекло 20 мм'};
+ }
+ if(/буклет/.test(s))return {type:'booklet',format:'Оргстекло 20 мм'};
+ if(/календар/.test(s))return {type:'calendar',format:'Стандарт'};
+ return null;
+}
+function pocketName(p){
+ return ['business','booklet','calendar'].includes(p.type)
+   ? pocketTypes[p.type]+(p.type==='calendar'?'':' · '+p.format)
+   : p.format+' '+pocketTypes[p.type];
+}
 function pocketParts(t){
  const start=t.search(/(?:\d+\s*(?:шт\.?\s*)?)?(?:плоск[а-я]*\s+|объемн[а-я]*\s+)?карман/);
  if(start<0||/без\s+карман/.test(t))return [];
  const text=t.slice(start).replace(/[,;]\s*\d+\s*(?:шт\.?|штуки|штук)\s*$/,'').split(/,\s*(?=(?:\d+\s*)?(?:отверст|скрыт|крепл|скотч|ламинац|фрезер|тираж|заворот|усилен|кантик|выемк))/)[0];
  let type='flat_pet';
- const parts=text.split(/\s*(?:[,;+]|\s+и\s+)\s*(?=(?:по\s+)?(?:\d+\s*(?:шт\.?\s*)?)?(?:карман|[аa]\s*\d|плоск|объем|пэт|оргстекл|акрил))/);
+ const parts=text.split(/\s*(?:[,;+]|\s+и\s+)\s*(?=(?:по\s+)?(?:\d+\s*(?:шт\.?\s*)?)?(?:карман|(?:под\s+|для\s+)?(?:визит|буклет|календар)|[аa]\s*\d|плоск|объем|пэт|(?:оргстекл|акрил)\s+[аa]\d))/);
  return parts.flatMap(part=>{
+   const special=specialPocket(part);
+   if(special){
+     const rest=part.replace(/\d+\s*мм/g,' ').replace(/(?:90|85)\s*[хx×*]\s*(?:50|55)/g,' ');
+     const q=rest.match(/(\d+)\s*(?:шт|карман)/)||rest.match(/(?:^|[×хx=:—–\s-])(\d+)\s*(?:на\s+кажд[а-я]*|всего)?\s*$/);
+     return [{...special,count:Number(q?.[1]||0)}];
+   }
    const matches=[...part.matchAll(/(?<![а-яa-z])[аa]\s*(\d+)/g)];
    const groups=matches.length>1?matches.map((m,i)=>part.slice(i?m.index:0,matches[i+1]?.index)):[part];
    return groups.map(group=>{
@@ -819,8 +848,11 @@ function standQuantity(t,fallback=1){
  return Number(run?.[1]||explicit?.[1]||explicit?.[2])||parseProductQuantity(head)||Number(tail?.[1])||fallback;
 }
 function parseLine(line){
- const t=norm(line).replace(/стикер[а-я]*/g,'наклейки').replace(/ризограф[а-я]*|тиражк[а-я]*/g,'тиражирование')
+ line=String(line);
+ const t=norm(normalizeQuickSpecLine(line)).replace(/стикер[а-я]*/g,'наклейки').replace(/ризограф[а-я]*|тиражк[а-я]*/g,'тиражирование')
   .replace(/фла[йе]ер[а-я]*|флаер[а-я]*/g,'флаер').replace(/инфостенд/g,'стенд');
+ const standalone=/карман/.test(t)&&specialPocket(t)&&!/стенд|таблич|шильд|банн?ер/.test(t);
+ if(standalone)return {source:line,type:'pockets',qty:1,basis:'total',pockets:pocketParts(t),extras:[]};
  const x=parseBaseLine(line,t);
  if(x.type==='sign_plate'){
    x.extras=[];
@@ -1280,7 +1312,8 @@ function parseInstallation(t,line,qty){
  x.measure=installationMeasure(x,service);return x;
 }
 function parseBaseLine(line,t){
- const qty=parseProductQuantity(t);
+ const bannerMention=/банн?ер|баннерн[а-я]*\s+сетк/.test(t)||synonymMatch(t,'banner');
+ const qty=parseProductQuantity(bannerMention?t.replace(/(?:[14]\s*\+\s*[014])(?=\s|,|$)/g,' '):t);
  const installation=parseInstallation(t,line,qty);if(installation)return installation;
  const filmWork=filmWorkFromText(t);
  if(/пл[её]н|самокле|наклей/.test(t)&&(filmWork.filmMount||filmWork.filmRemove)&&
@@ -1411,7 +1444,7 @@ function parseBaseLine(line,t){
      flexCutMention:/нарезк[а-яё]*\s+(?:термо)?флекс/.test(t),invalidReason:!sz?'Укажите размер нанесения':''};
  }
 
- const isBusinessCard=/визит|визикт/.test(t);
+ const isBusinessCard=/визит|визикт/.test(t)&&!(/стенд|таблич|шильд/.test(t)&&/карман/.test(t));
  if(isBusinessCard){
    const sz=parseSize(t),cardSize=/85\s*[xх×]\s*55|55\s*[xх×]\s*85/.test(t)?'85×55':'90×50';
    const color=colorText||'4+4';
@@ -1520,7 +1553,7 @@ function parseBaseLine(line,t){
    /цифр|офсет/.test(t)||sheetSize&&(colorText||density||bwText)
  );
  const genericPoly=!!(colorText&&(density||bw||bwText||hasTracingPaper(t))&&qty&&(fm||parseSize(t)));
- const poly=posterName?sheetPoster:namedPoly||genericPoly||paperSticker;
+ const poly=!bannerMention&&(posterName?sheetPoster:namedPoly||genericPoly||paperSticker);
  const lamSoft=/софт|soft\s*touch|силк/.test(t);
  if(paperSticker && /офсет/.test(t)){
    const ps=parseSize(t);
@@ -1557,6 +1590,7 @@ function parseBaseLine(line,t){
    const post=postFromText(t,qty||1);if(folded)post.bigs=Math.max(1,post.bigs);
    return {source:line,type:'poly',productKind,format,finishedFormat,folded,suggestedDensity,color:colorText||'4+0',density:density||80,paperKey,qty:qty||1,w:size.w,h:size.h,wmm:size.wmm,hmm:size.hmm,technology:tech,technologyReason:paperSticker&&tech==='digital'?'бумажная самоклейка · цифровая печать':reason,lamination:parseDigitalLamination(t),post};
  }
+ if(!size&&bannerMention)size={w:0,h:0,wmm:0,hmm:0};
  if(!size)return {source:line,type:'unknown',error:'Не найден размер'};
  if(/постер|плакат/.test(t)){
    return {source:line,type:'poster',sheetAlternative:!!sheetSize&&!widePoster,density:density||0,dpi,qty:qty||1,w:size.w,h:size.h,wmm:size.wmm,hmm:size.hmm,edgeCut:/резк[^,;]*край/.test(t),laminate:/ламинац|ламинир/.test(t)};
@@ -1597,7 +1631,7 @@ function parseBaseLine(line,t){
  let invalidReason='';
  if(productId==='film_perforated'&&![240,360].includes(effectiveDpi))invalidReason='Перфорированная плёнка печатается только 240 или 360 dpi. '+effectiveDpi+' dpi — ошибка ввода.';
  if(productId==='film_lightblock')invalidReason='На светоблокирующей плёнке не печатаем.';
- return {source:line,type,productId,density,dpi:effectiveDpi,qty:qty||1,w:size.w,h:size.h,grommet,grommetCount,noGrommets,wind:/карман|ветров/.test(t),reinforce:/усилен|верев/.test(t),edgeCut:/резк|обрезк/.test(t),contour:/контур|плоттер|фигур/.test(t),laminate:/ламинац|ламинир|ламин/.test(t),lamGloss:/глян/.test(t),lamMatte:/матов|матлам/.test(t),white:productId==='film_white',uv:hasUv(t),...(type==='film'?filmWork:{}),invalidReason};
+ return {source:line,type,productId,density,dpi:effectiveDpi,qty:qty||1,w:size.w,h:size.h,...(type==='banner'?{doubleSided:/[14]\s*\+\s*[14]|дву[х]?сторон|[2д]\s*сторон/.test(t)}:{}),grommet,grommetCount,noGrommets,wind:/карман|ветров/.test(t),reinforce:/усилен|верев/.test(t),edgeCut:/резк|обрезк/.test(t),contour:/контур|плоттер|фигур/.test(t),laminate:/ламинац|ламинир|ламин/.test(t),lamGloss:/глян/.test(t),lamMatte:/матов|матлам/.test(t),white:productId==='film_white',uv:hasUv(t),...(type==='film'?filmWork:{}),invalidReason};
 }
 function bannerLayout(w,h){
  const roll=3;
@@ -1645,13 +1679,30 @@ function quarterCalendarTier(qty){
  return {unit:found.unit,costUnit:found.unit/1.1,label};
 }
 let detected=[],autoItems=[],calculatingGroup=false;
+// When the manager continues typing, keep card edits only for attributes not changed in the text.
+function mergeBannerDraft(old,row){
+ if(!old||old.type!=='banner'||row.type!=='banner'||old.sizes||row.sizes)return row;
+ const before=parseLine(old.source);
+ const groups=[['productId','density'],['dpi'],['qty'],['w','h'],['grommetCount','grommet','diameter','noGrommets','emptyEyelets'],['glue','reinforce'],['wind'],['edgeCut']];
+ for(const keys of groups){
+   if(keys.some(k=>before[k]!==row[k])||!keys.some(k=>old[k]!==before[k]))continue;
+   // Explicit defaults (e.g. 240 dpi after a manual switch to 360) are also edits.
+   const hints={dpi:/\d+\s*(?:dpi|дпи)/,qty:/\d+\s*(?:шт|баннер)|тираж\s*\d+/,productId:/\d+\s*г|сетк|транслюц/,grommetCount:/люверс[а-я]*/};
+   const hint=hints[keys[0]];
+   if(hint&&norm(row.source).match(hint)?.[0]!==norm(old.source).match(hint)?.[0])continue;
+   for(const k of keys)row[k]=old[k];
+ }
+ return row;
+}
 async function recognize(){
  await Promise.all([synonymReady,catalogReady]);
- const rows=parseAssignments(document.getElementById('orderText').value),unused=detected.slice();
- detected=rows.map(row=>{
-   const old=unused.findIndex(prev=>prev.source===row.source&&prev.type===row.type);
-   return old<0?row:unused.splice(old,1)[0];
+ const rows=parseAssignments(document.getElementById('orderText').value),unused=new Set(detected);
+ const matches=rows.map(row=>{
+   const same=[...unused].find(prev=>prev.source===row.source&&prev.type===row.type);
+   if(same)unused.delete(same);
+   return same;
  });
+ detected=rows.map((row,i)=>matches[i]||(unused.has(detected[i])?mergeBannerDraft(detected[i],row):row));
  renderDetected();
 }
 
@@ -1660,7 +1711,7 @@ const quickSpecTemplates={
  film:{title:'Плёнка',materials:['белая','прозрачная','перфорированная','транслюцентная','бэклит'],printings:['240 dpi','360 dpi','720 dpi','1440 dpi','УФ-печать'],finishes:['резка в край','контур по макету','глянцевая ламинация','матовая ламинация','напольная ламинация','ламинация ORAJET','монтажная плёнка']},
  poster:{title:'Постерная бумага',printings:['720 dpi','1440 dpi'],finishes:['резка в край','глянцевая ламинация','ламинация ORAJET']},
  sign_plate:{title:'Табличка',materials:['Пластик 3 мм','Пластик 5 мм','Акрил прозрачный 3 мм','Композит белый'],printings:['прямая УФ-печать CMYK','плёнка 720 dpi','плёнка 1440 dpi'],finishes:['ламинация','фрезеровка','2 скрытых крепления','4 отверстия','заворот фона']},
- stand:{title:'Стенд',materials:['ПВХ 3 мм','ПВХ 5 мм','ПВХ 8 мм','ПВХ 10 мм','Композит белый','Акрил прозрачный 3 мм'],printings:['плёнка 720 dpi','плёнка 1440 dpi','прямая УФ-печать'],finishes:['4 кармана А4','2 кармана А5','2 скрытых крепления','4 отверстия','ламинация','фрезеровка']},
+ stand:{title:'Стенд',materials:['ПВХ 3 мм','ПВХ 5 мм','ПВХ 8 мм','ПВХ 10 мм','Композит белый','Акрил прозрачный 3 мм'],printings:['плёнка 720 dpi','плёнка 1440 dpi','прямая УФ-печать'],finishes:['4 кармана А4','2 кармана А5','карман под визитки','2 скрытых крепления','4 отверстия','ламинация','фрезеровка']},
  duplication:{title:'Тиражирование',materials:['80 г','Газетная 48 г','Офсетная 160 г'],printings:['1+0','1+1'],finishes:['нумерация','листоподборка','1 скоба','фальцовка','пружина','1 биг']},
  poly:{title:'Цифровая печать',materials:['80 г','130 г','170 г','300 г','калька','калька 150 г','калька 200 г'],printings:['4+0','4+4','1+0','1+1'],finishes:['резка в край','глянцевая ламинация','матовая ламинация','Soft Touch','скругление углов','биговка','фальцовка','нумерация','листоподборка','1 скоба']}
 };
@@ -1863,13 +1914,20 @@ function opInput(label,v,action,min=0,step=1){
 function opSelect(label,options,action){
  return `<label>${label}<select onchange="${action}">${options}</select></label>`;
 }
+function setPocketType(i,j,type){
+ const p=detected[i].pockets[j],options=Object.keys(standPocketsSection()[type]?.prices||{});
+ p.type=type;
+ if(!options.includes(p.format))p.format=options.length===1?options[0]:'';
+ renderDetected();
+}
 function pocketLine(i,g,j,x){
  const catalog=standPocketsSection()[g.type]?.prices||{};
- const format=opOptions({'':'Выберите',...Object.fromEntries(Object.keys(catalog).map(f=>[f,f]))},g.format);
+ const special=['business','booklet','calendar'].includes(g.type);
+ const format=opOptions({'':special?'Выберите вариант':'Выберите',...Object.fromEntries(Object.entries(catalog).map(([f,price])=>[f,special?f+' · '+exactRub(price):f]))},g.format);
  const path=`detected[${i}].pockets[${j}]`;
  return `<div class="finish-line">
- ${opSelect('Тип кармана',opOptions(pocketTypes,g.type),`${path}.type=this.value;if(!standPocketTariff(this.value,${path}.format))${path}.format='';renderDetected()`)}
- ${opSelect('Формат',format,`${path}.format=this.value;renderDetected()`)}
+ ${opSelect('Тип кармана',opOptions(pocketTypes,g.type),`setPocketType(${i},${j},this.value)`)}
+ ${opSelect(special?'Вариант':'Формат',format,`${path}.format=this.value;renderDetected()`).replace('<label>',special?'<label class="pocket-variant">':'<label>')}
  ${opInput(x.basis==='total'?'Всего, шт.':'На стенд, шт.',g.count,`${path}.count=+this.value;refreshPlate(${i})`,1)}
  <output id="subtotal-${i}-${j}"></output>
  <button class="btn danger" aria-label="Удалить карманы ${j+1}" onclick="detected[${i}].pockets.splice(${j},1);renderDetected()">×</button></div>`;
@@ -1881,7 +1939,7 @@ function refreshPlate(i){
  const mill=document.getElementById('mill-'+i);
  if(mill&&x.millingAutoPerimeter)mill.value=x.millingMeters;
  x.invalidReason=x.millingRequested&&!x.millingMeters?'Укажите метры фрезеровки':'';
- if(x.isStand){
+ if(x.isStand||x.type==='pockets'){
    x.pocketCount=x.pockets.reduce((n,p)=>n+p.count,0);
    x.pockets.forEach((g,j)=>{
      const n=g.count*(x.basis==='total'?1:x.qty),tariff=standPocketTariff(g.type,g.format);
@@ -1893,7 +1951,7 @@ function refreshPlate(i){
  updateQuote(i);
 }
 function addPocket(i){
- const x=detected[i],type=x.pockets.at(-1)?.type||'flat_pet';
+ const x=detected[i],prev=x.pockets.at(-1)?.type,type=['volume_pet','volume_acrylic'].includes(prev)?prev:'flat_pet';
  const format=['A4','A5','A6','A3','A2','A1'].find(f=>standPocketTariff(type,f)&&!x.pockets.some(p=>p.type===type&&p.format===f))||'A4';
  x.pockets.push({type,format,count:1});
  renderDetected();
@@ -1949,13 +2007,38 @@ function duplicationUI(i,x){
  ${layout?.cutSale?'<small>Резка включена по пакетам</small>':`<label class="check"><input type="checkbox" ${p.cutPasses?'checked':''} onchange="${path}.cutPasses=+this.checked"> Резка</label>`}
  </div></details>`;
 }
+const bannerStock=[
+ ['banner_290',290,'290 г/м²'],['banner_290',300,'300 г/м²'],['banner_400_cast',400,'400 г/м² · литой'],
+ ['banner_440',440,'440 г/м²'],['banner_510_cast',510,'510 г/м² · литой'],
+ ['banner_translucent_440',440,'440 г/м² · транслюцентный'],['banner_mesh',0,'Баннерная сетка']
+];
+function changeBannerStock(i,index){
+ const x=detected[i],stock=bannerStock[index];
+ if(!stock)return;
+ [x.productId,x.density]=stock;
+ renderDetected();
+}
+function bannerFields(i,x,dpi){
+ const selected=bannerStock.findIndex(([id,d])=>id===x.productId&&(!x.density||x.density===d));
+ const stock=Object.fromEntries(bannerStock.map(([, ,label],j)=>[j,label]));
+ if(selected<0)stock[-1]='Уточните плотность';
+ const path='detected['+i+']';
+ const fields=opSelect('Материал и плотность',opOptions(stock,selected),'changeBannerStock('+i+',this.value)')+
+   opSelect('Качество печати',opOptions(Object.fromEntries(dpi),x.dpi),path+'.dpi=+this.value;renderDetected()');
+ let dims='';
+ if(!x.sizes){
+   const dim=(label,key)=>opInput(label,x[key]?Number((x[key]*1000).toFixed(3)):'',path+'.'+key+'=+this.value/1000;updateQuote('+i+')',1,'any');
+   dims=dim('Ширина, мм','w')+dim('Высота, мм','h')+opInput('Тираж, шт.',x.qty,path+'.qty=+this.value',1);
+ }
+ return '<div class="edit-grid">'+fields+'</div>'+(dims?'<div class="edit-grid sizes">'+dims+'</div>':'');
+}
 function wideUI(i,x){
  const path=`detected[${i}]`,banner=x.type==='banner',film=x.type==='film';
  const flag=(key,title)=>`<label class="check"><input type="checkbox" ${x[key]?'checked':''} onchange="${path}.${key}=this.checked"> ${title}</label>`;
  const prod=wideProduct(x.productId||x.type);
  const dpi=Object.keys(prod?.prices||{}).map(v=>[v,v+' dpi']);
- let html='<div class="edit-grid sizes">'+(!x.uv?opSelect('Качество',opOptions(Object.fromEntries(dpi),x.dpi),`${path}.dpi=+this.value;renderDetected()`):'');
- if(!x.sizes)html+=opInput('Тираж, шт.',x.qty,`${path}.qty=+this.value`,1);
+ let html=banner?bannerFields(i,x,dpi)+'<div class="edit-grid sizes">':'<div class="edit-grid sizes">'+(!x.uv?opSelect('Качество',opOptions(Object.fromEntries(dpi),x.dpi),`${path}.dpi=+this.value;renderDetected()`):'');
+ if(!banner&&!x.sizes)html+=opInput('Тираж, шт.',x.qty,`${path}.qty=+this.value`,1);
  if(banner){
    const modes={'off':'Без люверсов','step':'По шагу','count':'Количество'};
    const mode=x.grommetCount?'count':x.grommet?'step':'off';
@@ -1986,8 +2069,8 @@ function renderDetected(){
  const box=document.getElementById('detected');if(!detected.length){box.innerHTML='';return}
  box.innerHTML=detected.map((x,i)=>{
   const sourceHtml=String(x.source||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
-  if(x.type==='unknown'&&quickSpecKind(x.source))return '<div class="detected-card"><b>'+sourceHtml+'</b><div class="note">Уточните размер или материал в ТЗ.</div></div>';
-  if(x.error||x.type==='unknown')return '<div class="detected-card"><div class="detected-head"><div><b>'+sourceHtml+'</b><div class="chips"><span class="chip warn">Не удалось определить материал или размер</span></div></div><button class="flagbtn" onclick="openDetectedError('+i+')">⚑ Сообщить об ошибке</button></div></div>';
+  if(x.type==='unknown'&&quickSpecKind(x.source))return '<div class="detected-card"><div class="detected-head"><b>'+sourceHtml+'</b>'+errorFlag(i)+'</div><div class="note">Уточните размер или материал в ТЗ.</div></div>';
+  if(x.error||x.type==='unknown')return '<div class="detected-card"><div class="detected-head"><div><b>'+sourceHtml+'</b><div class="chips"><span class="chip warn">Не удалось определить материал или размер</span></div></div><button class="flagbtn" onclick="openDetectedError('+i+')">⚑ Ошибка</button></div></div>';
 
   if(x.type==='installation_work'){
     const calc=installationCalc(x),service=installationService(x.serviceKey),percent=/20\s*%/.test(service?.pricing||'');
@@ -2185,6 +2268,9 @@ function renderDetected(){
    autoItems.push({name,cost,price,details,source:x.source,parsed:JSON.stringify(x)});renderAuto();return;
  }
 
+  if(x.type==='pockets'){
+    return '<div class="detected-card"><div class="detected-head"><b>Карманы</b><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><small id="pocketTotal-'+i+'"></small>'+x.pockets.map((g,j)=>pocketLine(i,g,j,x)).join('')+'<button class="btn more" onclick="addPocket('+i+')">+ Добавить формат</button></div>';
+  }
   if(x.type==='sign_plate'){
     return '<div class="detected-card"><div class="detected-head"><b>'+(x.isStand?'Стенд':'Табличка')+'</b><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div>'+plateEditor(i,x)+'</div>';
   }
@@ -2291,19 +2377,20 @@ function renderDetected(){
     return '<div class="detected-card"><div class="detected-head"><div><b>Листовка — офсет</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post"><div class="field"><label>Формат</label><select onchange="detected['+i+'].format=this.value">'+fmtOpts+'</select></div><div class="field"><label>Красочность</label><select onchange="detected['+i+'].color=this.value"><option '+(x.color==='4+0'?'selected':'')+'>4+0</option><option '+(x.color==='4+4'?'selected':'')+'>4+4</option></select></div><div class="field"><label>Бумага</label><select onchange="detected['+i+'].density=+this.value;renderDetected()">'+paperOpts+'</select></div><div class="field"><label>Тираж</label><select onchange="detected['+i+'].qty=+this.value">'+tirageOpts+'</select></div></div></div>';
   }
 
+  if(x.type==='banner'){
+    return '<div class="detected-card"><div class="detected-head"><b>Баннер</b><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div>'+
+      (x.sizes?detectedSizesUI(x):'')+wideUI(i,x)+'<div class="note" id="banner-note-'+i+'"></div></div>';
+  }
   const prodLabel=x.type==='film'?(wideProduct(x.productId)?.name||'Плёнка'):'';
-  const name=x.type==='banner'?'Баннер '+(x.density||'')+' гр.':prodLabel+' · '+(x.uv?'УФ CMYK':(x.dpi||'')+' dpi');
-  if(x.invalidReason)return '<div class="detected-card"><div class="detected-head"><div><b>'+name+'</b><small style="display:block">Распознано из: '+sourceHtml+'</small><div class="chips"><span class="chip warn">'+x.invalidReason+'</span></div></div><button class="flagbtn" onclick="openDetectedError('+i+')">⚑ Сообщить об ошибке</button></div></div>';
-  const layout=x.type==='banner'&&!x.sizes?bannerLayout(x.w,x.h):null;
+  const name=prodLabel+' · '+(x.uv?'УФ CMYK':(x.dpi||'')+' dpi');
+  if(x.invalidReason)return '<div class="detected-card"><div class="detected-head"><div><b>'+name+'</b><small style="display:block">Распознано из: '+sourceHtml+'</small><div class="chips"><span class="chip warn">'+x.invalidReason+'</span></div></div><button class="flagbtn" onclick="openDetectedError('+i+')">⚑ Ошибка</button></div></div>';
   let chips=x.sizes?'<span class="chip">Общие параметры для всех размеров</span>':'<span class="chip">'+x.w.toFixed(3)+' × '+x.h.toFixed(3)+' м</span><span class="chip">'+x.qty+' шт.</span>';
   if(x.density)chips+='<span class="chip">'+x.density+' гр.</span>';if(x.uv)chips+='<span class="chip auto">УФ CMYK</span>';else if(x.dpi)chips+='<span class="chip">'+x.dpi+' dpi</span>';
-  if(layout&&layout.seams)chips+='<span class="chip auto">Склейка автоматически: '+layout.seams+' шв.</span>';
-  if(x.grommetCount)chips+='<span class="chip auto">Люверсы: '+x.grommetCount+' шт./изд.</span>';
   let post=wideUI(i,x);
   if(x.type==='film')post+='<div class="post">'+filmWorkUI(i,x)+'</div>';
   return '<div class="detected-card"><div class="detected-head"><div><b>'+name+'</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div>'+(x.sizes?detectedSizesUI(x):'')+'<div class="chips">'+chips+'</div>'+post+'</div>';
- }).map((html,i)=>html.replace('<button class="btn primary" onclick="addDetected(', '<span class="live-price" id="quote-'+i+'"></span><button id="add-'+i+'" class="btn primary" onclick="addDetected(')).join('');
- detected.forEach((x,i)=>{if(x.type==='sign_plate')refreshPlate(i);else updateQuote(i)});
+ }).map((html,i)=>html.replace('<button class="btn primary" onclick="addDetected(',errorFlag(i)+'<span class="live-price" id="quote-'+i+'"></span><button id="add-'+i+'" class="btn primary" onclick="addDetected(')).join('');
+ detected.forEach((x,i)=>{if(x.type==='sign_plate'||x.type==='pockets')refreshPlate(i);else updateQuote(i)});
 }
 for(const type of ['input','change'])document.getElementById('detected').addEventListener(type,event=>{
  const card=event.target.closest('.detected-card');
@@ -2324,11 +2411,12 @@ function signExtras(x,base,area){
  let price=0;
  for(const [j,g] of (x.pockets||[]).entries()){
    const tariff=standPocketTariff(g.type,g.format);
+   if(!tariff&&g.type==='business')return {error:'Карманы под визитки · выберите Вивак 15 мм или оргстекло 20 мм'};
    if(!tariff)return {error:'Карманы, строка '+(j+1)+' · выберите формат из прайса'};
    if(!Number.isSafeInteger(g.count)||g.count<1)return {error:'Карманы, строка '+(j+1)+' · укажите количество'};
    const count=g.count*(x.basis==='total'?1:x.qty);
    price+=count*tariff.price;
-   details.push(pocketTypes[g.type]+' '+g.format+' · '+count+' шт. × '+exactRub(tariff.price)+' = '+exactRub(count*tariff.price));
+   details.push(pocketName(g)+' · '+count+' шт. × '+exactRub(tariff.price)+' = '+exactRub(count*tariff.price));
  }
  for(const g of x.extras||[]){
    const op=signOps(x).find(v=>v.id===g.id);
@@ -2375,6 +2463,8 @@ function liveQuote(x){
      if(!(part.w>0&&part.h>0))return {error:'Введите ширину и высоту'};
      if(part.millingMeters<0)return {error:'Уточните длину фрезеровки'};
      if(part.type==='poster'&&part.lamination==='floor')return {error:'Напольная ламинация доступна для плёнки'};
+     if(part.type==='banner'&&part.doubleSided)return {error:'Баннер печатается только с одной стороны. Исправьте ТЗ.'};
+     if(part.type==='banner'&&!bannerStock.some(([id,d])=>id===part.productId&&(!part.density||d===part.density)))return {error:'Выберите плотность из прайса'};
      if(part.type==='banner'&&(part.emptyEyelets||part.grommet<0||part.grommetCount<0||!Number.isInteger(part.grommetCount)))return {error:'Проверьте параметры люверсов'};
      if(part.type==='poly'&&part.technology!=='digital'&&part.technology&&hasDigitalPost(part))return {error:'Для офсета уточните обработку отдельно. Проверьте параметры цифровой печати.'};
    }
@@ -2393,7 +2483,8 @@ function addDetected(i){
  const x=detected[i],item=liveQuote(x);
  if(item.error){alert(item.error);return}
  const prev=autoItems.indexOf(addedRows.get(x));
- if(prev<0)autoItems.push(item);
+ if(prev>=0&&autoItems[prev].parsed===item.parsed)return;
+ if(prev<0||x.type==='banner')autoItems.push(item);
  else autoItems[prev]=item;
  addedRows.set(x,item);
  renderAuto();
@@ -2408,7 +2499,12 @@ function updateQuote(i){
  const btn=document.getElementById('add-'+i);
  if(btn){
    btn.disabled=!!item.error||!!same;
-   btn.textContent=same?'Добавлено ✓':exists?'Обновить':'Добавить';
+   btn.textContent=same?'Добавлено ✓':exists&&x.type!=='banner'?'Обновить':'Добавить';
+ }
+ if(x.type==='banner'){
+   const note=document.getElementById('banner-note-'+i);
+   const layout=!x.sizes&&x.w&&x.h?bannerLayout(x.w,x.h):null;
+   if(note)note.textContent=[layout?.seams?'Автосклейка · швов '+layout.seams:'',same?'Измените размер, чтобы добавить ещё один баннер.':exists?'Новый баннер добавится отдельной позицией.':''].filter(Boolean).join(' ');
  }
  box.textContent=item.error||money(item.price);
  box.dataset.error=item.error?'yes':'no';
@@ -2713,6 +2809,12 @@ function calculatePart(x,autoItems,alert,renderAuto){
    autoItems.push({name,cost,price,costKnown:false,details,source:x.source,parsed:JSON.stringify(x)});renderAuto();return;
  }
 
+ if(x.type==='pockets'){
+   if(!x.pockets.length){alert('Добавьте карман');return}
+   const extra=signExtras(x,0,0);
+   if(extra.error){alert(extra.error);return}
+   autoItems.push({name:'Карманы',price:extra.price,cost:0,costKnown:false,details:extra.details,source:x.source,parsed:JSON.stringify(x)});return;
+ }
  if(x.type==='sign_plate'){
    if(!x.technology){alert('Для таблички выберите способ печати: УФ или плёнка.');return}
    if(!x.w||!x.h||!x.material){alert('Для таблички укажите размер и материал.');return}
@@ -2955,7 +3057,7 @@ function autoSummaryLabel(item){
  }
  if(x.type==='banner'){
    const density=Number(x.density||0)||Number((wideProduct(x.productId)?.name?.match(/(\d+)/)||[])[1]||0);
-   let label='Баннер'+(density?' '+density+' гр.':'')+(summarySize(x)?' '+summarySize(x):'');
+   let label=(x.productId==='banner_mesh'?'Баннерная сетка':x.productId==='banner_translucent_440'?'Баннер транслюцентный 440 гр.':'Баннер'+(density?' '+density+' гр.':''))+(summarySize(x)?' '+summarySize(x):'')+(x.dpi?' · '+x.dpi+' dpi':'');
    if(Number(x.qty||1)>1)label+=' · '+x.qty+' шт.';
    const post=[];
    if(x.grommetCount)post.push('люверсами '+x.grommetCount+' шт.');
@@ -3010,12 +3112,13 @@ function autoSummaryLabel(item){
    if(x.bendCount)label+=' · загиб на струне '+x.bendCount+' шт.';
    return label;
  }
+ if(x.type==='pockets')return 'Карманы · '+x.pockets.map(p=>pocketName(p)+' × '+p.count).join(', ');
  if(x.type==='sign_plate'){
    let label=(x.isStand?'Стенд':'Табличка')+(x.material?' '+x.material:'')+(summarySize(x)?' '+summarySize(x):'');
    if(Number(x.qty||1)>1)label+=' · '+x.qty+' шт.';
    if(String(x.technology||'').startsWith('uv_'))label+=' · УФ-печать';
    else if(String(x.technology||'').startsWith('film_'))label+=' · '+(plateTech[x.technology]||'плёнка + накатка');
-   if(x.pockets?.length)label+=' · карманы '+(x.basis==='each'?'на стенд':'всего')+' — '+x.pockets.map(p=>p.format+' '+pocketTypes[p.type]+' × '+p.count).join(', ');
+   if(x.pockets?.length)label+=' · карманы '+(x.basis==='each'?'на стенд':'всего')+' — '+x.pockets.map(p=>pocketName(p)+' × '+p.count).join(', ');
    if(x.extras?.length)label+=' · '+x.extras.map(p=>{const op=signOps(x).find(z=>z.id===p.id);return op.name+(op.unit==='шт'||op.unit==='п.м.'?' × '+p.count+' '+op.unit+'/изд.':'')}).join(', ');
    if(x.edging)label+=' · кантик '+x.edging;
    if(x.notchCount)label+=' · выемка '+x.notchCount+' шт.';
@@ -3057,9 +3160,17 @@ function renderAuto(){
  if(embeddedOrderDemo)document.getElementById('useOrderPositions').disabled=!autoItems.length;
 }
 function removeAuto(i){autoItems.splice(i,1);renderAuto();renderDetected()}
+function errorFlag(i){
+ return '<button type="button" class="flagbtn" onclick="openDetectedError('+i+')">⚑ Ошибка</button>';
+}
+function showReportStatus(message){
+ const box=document.getElementById('reportStatus');
+ box.textContent=message;
+ box.hidden=!message;
+}
 let errorTarget=null,errorContext=null;
 function readErrors(){try{return JSON.parse(localStorage.getItem('printirk-calc-errors')||'[]')}catch(e){return []}}
-function renderErrors(){const list=readErrors(),box=document.getElementById('errorList'),empty=document.getElementById('errorEmpty');empty.style.display=list.length?'none':'block';box.innerHTML=list.slice().reverse().map(e=>'<div class="error-row"><div><b>'+new Date(e.date).toLocaleString('ru-RU')+'</b><small style="display:block">'+(e.manager||'Менеджер')+' · '+(e.version||'')+'</small></div><div><span class="chip '+(e.status==='Исправлена'?'auto':'warn')+'">'+(e.status||'Новая')+'</span><small style="display:block;margin-top:5px">'+e.type+'</small></div><div><b>'+e.source+'</b><small style="display:block"><b>Должно быть:</b> '+(e.expected||'—')+'</small><small style="display:block">'+(e.comment||'')+'</small></div><div>'+e.item+'<small style="display:block">'+e.total+' · '+(e.sync==='google'?'Google':'локально')+'</small></div></div>').join('')}
+function renderErrors(){const list=readErrors(),box=document.getElementById('errorList'),empty=document.getElementById('errorEmpty');empty.style.display=list.length?'none':'block';box.innerHTML=list.slice().reverse().map(raw=>Object.fromEntries(Object.entries(raw).map(([k,v])=>[k,quoteHtml(v??'')]))).map(e=>'<div class="error-row"><div><b>'+new Date(e.date).toLocaleString('ru-RU')+'</b><small style="display:block">'+(e.manager||'Менеджер')+' · '+(e.version||'')+'</small></div><div><span class="chip '+(e.status==='Исправлена'?'auto':'warn')+'">'+(e.status||'Новая')+'</span><small style="display:block;margin-top:5px">'+e.type+'</small></div><div><b>'+e.source+'</b><small style="display:block"><b>Должно быть:</b> '+(e.expected||'—')+'</small><small style="display:block">'+(e.comment||'')+'</small></div><div>'+e.item+'<small style="display:block">'+e.total+' · '+(e.sync==='google'?'Google':'локально')+'</small></div></div>').join('')}
 function closeErrorModal(){
  const modal=document.getElementById('errorModal');
  if(!modal)return;
@@ -3068,6 +3179,7 @@ function closeErrorModal(){
  modal.setAttribute('aria-hidden','true');
 }
 function prepareErrorModal(){
+ document.getElementById('reportItem').textContent=errorContext?.source||errorContext?.name||'';
  document.getElementById('errorExpected').value='';
  document.getElementById('errorComment').value='';
  const visibleUser=document.querySelector('.top .user b')?.textContent?.trim()||'';
@@ -3083,13 +3195,16 @@ function openError(i){
 function openDetectedError(i){
  const x=detected[i];if(!x)return;
  errorTarget=null;
- errorContext={name:x.invalidReason?(wideProduct(x.productId)?.name||'Ошибка параметров'):'Не распознано',price:0,cost:0,details:[x.invalidReason||x.error||'Не удалось распознать позицию'],source:x.source||'',parsed:JSON.stringify(x)};
+ const quote=liveQuote(x);
+ const fallback=x.isStand?'Стенд':x.type==='pockets'?'Карманы':quickSpecTemplates[x.type]?.title||x.productKind||'Не распознано';
+ errorContext=quote.error?{name:fallback,price:0,cost:0,details:[quote.error],source:x.source||'',parsed:JSON.stringify(x)}:{...quote,source:x.source||quote.source,parsed:JSON.stringify(x)};
  document.getElementById('errorType').value='Неправильно распознана продукция';
  prepareErrorModal();
 }
 document.getElementById('cancelError').onclick=closeErrorModal;
 document.getElementById('errorModal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeErrorModal()});
 async function sendErrorToSharedLog(err){
+ await errorLogReady;
  if(embeddedOrderDemo||!errorLogConfig.enabled||!errorLogConfig.endpoint)return false;
  const payload=new URLSearchParams();
  const map={
@@ -3126,6 +3241,7 @@ document.getElementById('saveError').onclick=async()=>{
  errorContext=null;errorTarget=null;renderErrors();
  const status=document.getElementById('sharedLogStatus');
  if(status)status.textContent='Общий журнал: отправка…';
+ showReportStatus('Отправляем сообщение об ошибке…');
 
  try{
    const sent=await Promise.race([
@@ -3136,6 +3252,7 @@ document.getElementById('saveError').onclick=async()=>{
    const saved=readErrors(),idx=saved.findIndex(e=>e.date===err.date);
    if(idx>=0){saved[idx]=err;localStorage.setItem('printirk-calc-errors',JSON.stringify(saved))}
    if(status)status.textContent=sent?'Общий журнал: отправлено':'Общий журнал: локальный резерв';
+ showReportStatus(sent?'Сообщение отправлено в «Журнал ошибок».':'Не удалось отправить в общий журнал. Сообщение сохранено в этом браузере.');
    renderErrors();
  } finally {
    btn.dataset.saving='';
