@@ -32,14 +32,6 @@ main{min-width:0}.top{height:70px;background:#fff;border-bottom:1px solid var(--
 .results{display:none;margin-bottom:18px}.results.active{display:block}.result-row{display:grid;grid-template-columns:1fr 140px 140px 120px;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.result-row small{color:var(--muted)}.money{font-weight:800;text-align:right}
 .two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,.65fr);gap:16px}.formgrid{display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));gap:10px}.field{display:flex;flex-direction:column;gap:6px}.field label{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.03em}.field input,.field select,.field textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff;outline:none}.field textarea{min-height:118px;resize:vertical}.field input:focus,.field select:focus,.field textarea:focus{border-color:#ff99c1;box-shadow:0 0 0 3px #fff0f6}
 .recognizer{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:stretch}.recognizer textarea{min-height:110px;border:1px solid var(--line);border-radius:12px;padding:12px;resize:vertical;outline:none}.example{padding:10px 12px;background:#f8fafc;border:1px dashed #dbe2ea;border-radius:10px;color:#6b788b;font-size:12px;line-height:1.55;margin-top:10px}
-.quick-spec{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#f8fafc}
-.quick-spec summary{cursor:pointer;font-size:13px;font-weight:700}
-.quick-spec .note{margin:8px 0}
-.quick-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px;margin-top:8px}
-.quick-fields [hidden]{display:none}
-.quick-spec input:read-only{background:#f1f5f9;color:#475569}
-.quick-spec .actions{align-items:center;margin-top:8px}
-.quick-spec .warning{margin-top:8px}
 .quick-suggestions{display:flex;align-items:baseline;flex-wrap:wrap;gap:7px;margin-top:9px}
 .quick-suggestions[hidden]{display:none}
 .quick-suggestions .btn{padding:5px 9px;font-size:12px;color:#40546c;background:#f8fafc}
@@ -60,7 +52,6 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 #autoView .two>div{min-width:0}
 #autoView .panel{overflow-wrap:anywhere}
 #autoView .two>div:first-child>.panel+.panel{overflow:auto}
-#autoView .quick-spec [hidden]{display:none}
 #quickSuggestions:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:3px;padding:6px;border-radius:12px;border:1px solid #d7dfea;box-shadow:0 6px 18px #16263a0a;max-height:168px;overflow:auto}
 #quickSuggestions .btn{border:0;background:white;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:9px;text-align:left;color:#203550;font-size:13px}
 #quickSuggestions small{font-weight:400;color:#65748a}
@@ -137,26 +128,6 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 <span class="type-hint">Каждое изделие с новой строки</span>
 </div>
 <div class="quick-suggestions" id="quickSuggestions" role="listbox" aria-label="Подсказки для текущей строки ТЗ" hidden></div>
-<details class="quick-spec" id="quickSpecDetails">
-  <summary>Размеры и параметры по полям</summary>
-  <p class="note" id="quickSpecHint"></p>
-  <form id="quickSpecForm">
-    <div class="quick-fields">
-      <div class="field"><label for="quickKind">Вид продукции</label><select id="quickKind">
-        <option value="">Выберите шаблон</option><option value="banner">Баннер</option><option value="film">Плёнка</option><option value="poster">Постер</option><option value="sign_plate">Табличка</option><option value="stand">Стенд</option><option value="duplication">Тиражирование</option><option value="poly">Цифровая печать</option>
-      </select></div>
-      <div class="field" id="quickMaterialWrap"><label for="quickMaterial">Материал</label><input id="quickMaterial" list="quickMaterials" maxlength="120"><datalist id="quickMaterials"></datalist></div>
-      <div class="field" id="quickPrintingWrap"><label for="quickPrinting">Печать</label><input id="quickPrinting" list="quickPrintings" maxlength="120"><datalist id="quickPrintings"></datalist></div>
-      <div class="field" id="quickFormatWrap"><label for="quickFormat">Готовый формат</label><select id="quickFormat"><option value="">Свой размер</option><option>A3</option><option>A4</option><option>A5</option><option>A6</option><option>A7</option></select></div>
-      <div class="field" id="quickWidthWrap"><label for="quickWidth">Ширина, мм</label><input id="quickWidth" type="number" min="0.1" step="any" inputmode="decimal"></div>
-      <div class="field" id="quickHeightWrap"><label for="quickHeight">Высота, мм</label><input id="quickHeight" type="number" min="0.1" step="any" inputmode="decimal"></div>
-      <div class="field" id="quickQtyWrap"><label for="quickQty">Количество, шт.</label><input id="quickQty" type="number" min="1" step="1" inputmode="numeric" placeholder="1"></div>
-      <div class="field" id="quickFinishWrap"><label for="quickFinish">Добавить обработку</label><input id="quickFinish" list="quickFinishes" maxlength="180"><datalist id="quickFinishes"></datalist></div>
-    </div>
-    <div class="actions"><button class="btn" id="quickApply" type="submit">Подставить в ТЗ</button></div>
-    <div id="quickSpecStatus" role="status" class="warning" hidden></div>
-  </form>
-</details>
 <div class="detected" id="detected"></div>
 </div>
 <div class="panel" style="margin-top:16px">
@@ -251,7 +222,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 </div>
 
 <script>
-const CALC_VERSION='digital-posters-2026-12-16.46';
+const CALC_VERSION='inline-spec-2026-12-16.47';
 const ordersDemoToken=new URLSearchParams(location.search||'').get('ordersDemo');
 const embeddedOrderDemo=Boolean(ordersDemoToken&&typeof window!=='undefined'&&window.parent!==window
   &&document.referrer&&new URL(document.referrer).origin===location.origin);
@@ -1685,13 +1656,13 @@ async function recognize(){
 }
 
 const quickSpecTemplates={
- banner:{title:'Баннер',material:'440 г',printing:'240 dpi',materials:['290 г','300 г','400 г литой','440 г','510 г литой','транслюцентный 440 г','баннерная сетка'],printings:['240 dpi','360 dpi'],finishes:['люверсы через 300 мм','люверсы по углам','резка в край','проклейка по периметру','усиление края верёвкой','ветровые карманы']},
- film:{title:'Плёнка',material:'белая',printing:'720 dpi',materials:['белая','прозрачная','перфорированная','транслюцентная','бэклит'],printings:['240 dpi','360 dpi','720 dpi','1440 dpi','УФ-печать'],finishes:['резка в край','контур по макету','глянцевая ламинация','матовая ламинация','напольная ламинация','ламинация ORAJET','монтажная плёнка']},
- poster:{title:'Постерная бумага',printing:'1440 dpi',printings:['720 dpi','1440 dpi'],finishes:['резка в край','глянцевая ламинация','ламинация ORAJET']},
+ banner:{title:'Баннер',materials:['290 г','300 г','400 г литой','440 г','510 г литой','транслюцентный 440 г','баннерная сетка'],printings:['240 dpi','360 dpi'],finishes:['люверсы через 300 мм','люверсы по углам','резка в край','проклейка по периметру','усиление края верёвкой','ветровые карманы']},
+ film:{title:'Плёнка',materials:['белая','прозрачная','перфорированная','транслюцентная','бэклит'],printings:['240 dpi','360 dpi','720 dpi','1440 dpi','УФ-печать'],finishes:['резка в край','контур по макету','глянцевая ламинация','матовая ламинация','напольная ламинация','ламинация ORAJET','монтажная плёнка']},
+ poster:{title:'Постерная бумага',printings:['720 dpi','1440 dpi'],finishes:['резка в край','глянцевая ламинация','ламинация ORAJET']},
  sign_plate:{title:'Табличка',materials:['Пластик 3 мм','Пластик 5 мм','Акрил прозрачный 3 мм','Композит белый'],printings:['прямая УФ-печать CMYK','плёнка 720 dpi','плёнка 1440 dpi'],finishes:['ламинация','фрезеровка','2 скрытых крепления','4 отверстия','заворот фона']},
  stand:{title:'Стенд',materials:['ПВХ 3 мм','ПВХ 5 мм','ПВХ 8 мм','ПВХ 10 мм','Композит белый','Акрил прозрачный 3 мм'],printings:['плёнка 720 dpi','плёнка 1440 dpi','прямая УФ-печать'],finishes:['4 кармана А4','2 кармана А5','2 скрытых крепления','4 отверстия','ламинация','фрезеровка']},
  duplication:{title:'Тиражирование',materials:['80 г','Газетная 48 г','Офсетная 160 г'],printings:['1+0','1+1'],finishes:['нумерация','листоподборка','1 скоба','фальцовка','пружина','1 биг']},
- poly:{title:'Цифровая печать',material:'80 г',printing:'4+0',materials:['80 г','130 г','170 г','300 г','калька','калька 150 г','калька 200 г'],printings:['4+0','4+4','1+0','1+1'],finishes:['резка в край','глянцевая ламинация','матовая ламинация','Soft Touch','скругление углов','биговка','фальцовка','нумерация','листоподборка','1 скоба']}
+ poly:{title:'Цифровая печать',materials:['80 г','130 г','170 г','300 г','калька','калька 150 г','калька 200 г'],printings:['4+0','4+4','1+0','1+1'],finishes:['резка в край','глянцевая ламинация','матовая ламинация','Soft Touch','скругление углов','биговка','фальцовка','нумерация','листоподборка','1 скоба']}
 };
 
 function quickSpecKind(text){
@@ -1723,13 +1694,11 @@ function quickSpecScope(value,caret){
 }
 
 function quickSpecContext(text){
- const t=norm(text),kind=quickSpecKind(text),size=parseSize(t);
- const format=['poly','duplication'].includes(kind)&&t.match(/(?:^|[^0-9a-zа-яё])[аa]\s*([3-7])(?=$|[^0-9a-zа-яё])/i)?.[1];
+ const t=norm(text),kind=quickSpecKind(text);
  const commonDpi=t.match(/(?:^|\D)(240|360|720|1440)\s*(?:dpi|дпи)/i)?.[1];
  const density=t.match(/(?:^|[^0-9])(\d{2,3})\s*г(?:р)?(?=$|[^а-яёa-z])/i)?.[1];
  const explicitDensity=density?density+' г':'';
  let printing=commonDpi?commonDpi+' dpi':'';
- const formatName=format?'A'+format:'';
  let material='';
  if(kind==='banner')material=t.match(/баннерн[а-яё]*\s+сетк[а-яё]*|сетк[а-яё]*|транслюц[а-яё]*|китай[а-яё]*|корея|европа/)?.[0]||explicitDensity;
  if(kind==='film')material=t.match(/бел[а-яё]*|прозрач[а-яё]*|перф[а-яё]*|транслюц[а-яё]*|беклит|бэклит|backlit|светоблок[а-яё]*/)?.[0]||'';
@@ -1743,30 +1712,8 @@ function quickSpecContext(text){
    printing=t.match(/(?:4\s*\+\s*[04]|1\s*\+\s*[01])/)?.[0].replace(/\s/g,'')||'';
    material=hasTracingPaper(t)?digitalPaperKeyFromText(t,0):explicitDensity||'';
  }
- const qty=kind==='stand'?standQuantity(t,0):parseProductQuantity(t);
- return {kind,material,printing,format:formatName,
-   width:size?String(Number(size.wmm.toFixed(3))):formatName?String(formatsMM[formatName][0]):'',
-   height:size?String(Number(size.hmm.toFixed(3))):formatName?String(formatsMM[formatName][1]):'',
-   qty:qty?String(qty):'',
+ return {kind,material,printing,
    complex:splitPositions(text).length>1||[...t.matchAll(/\d+(?:[.,]\d+)?\s*(?:мм|см|м)?\s*[xх×*]\s*\d+/gi)].length>1};
-}
-
-function buildQuickSpec(scope,context,draft){
- const kind=context.kind||draft.kind,template=quickSpecTemplates[kind];
- if(!template||context.complex)return {error:'Выберите одну позицию ТЗ.'};
- const read=key=>String(draft[key]||'').trim().replace(/[\r\n;]+/g,', ');
- const width=Number(context.width||read('width')),height=Number(context.height||read('height'));
- const format=context.format||(['poly','duplication'].includes(kind)?read('format'):'');
- if(!format&&(!Number.isFinite(width)||width<=0||!Number.isFinite(height)||height<=0))return {error:'Укажите ширину и высоту.'};
- const qty=Number(context.qty||read('qty'));
- if(!Number.isSafeInteger(qty)||qty<1)return {error:'Укажите целое количество от 1.'};
- const material=context.material||read('material'),printing=context.printing||read('printing');
- if(kind==='sign_plate'&&(!material||!printing))return {error:'Укажите материал и способ печати таблички.'};
- const size=context.width&&context.height?'':format||width+' × '+height+' мм';
- const line=[context.kind?'':template.title,scope.line,
-   context.material?'':material,context.printing?'':printing,size,
-   context.qty?'':(kind==='stand'?'тираж '+qty:qty+' шт.'),read('finish')].filter(Boolean).join(', ');
- return {line};
 }
 
 function quickCompletionChoices(scope,context){
@@ -1781,14 +1728,12 @@ function quickCompletionChoices(scope,context){
  const template=quickSpecTemplates[kind];
  if(kind==='film'&&/стикер|наклейк/i.test(scope.text)&&!/пл[её]н|бумаж|самокле|dpi|дпи|цифр|офсет/i.test(scope.text))return options('material',['на плёнке','на бумаге, цифра','на бумаге, офсет']);
  if(!material&&template.materials)return options('material',template.materials);
- const sizes=!context.width||!context.height||!context.qty
-   ? [{kind:'size',value:'Размеры и тираж'}] : [];
  if(!printing){
    const parsed=parseLine(scope.text+(parseSize(norm(scope.text))?'':', 1000×1000 мм'));
    const product=wideProduct(parsed.productId||kind);
    const methods=product?Object.keys(product.prices||{}).map(dpi=>dpi+' dpi'):template.printings;
    const sheetMethods=kind==='poster'&&parseLine(scope.text).sheetAlternative?quickSpecTemplates.poly.printings:[];
-   return [...options('printing',[...sheetMethods,...methods]),...sizes];
+   return options('printing',[...sheetMethods,...methods]);
  }
  const current=norm(scope.text);
  const conflicts=[
@@ -1797,9 +1742,9 @@ function quickCompletionChoices(scope,context){
    [/усилен/,/усилен/],[/фрезеров/,/фрезеров/],[/скруглен/,/скруглен/],[/бигов/,/бигов/]
  ];
  const finishes=template.finishes.filter(v=>!(hasUv(current)&&/ламинация|заворот/.test(v))&&!(kind==='poly'&&/офсет/.test(current)));
- return [...sizes,...options('finish',finishes.filter(value=>
+ return options('finish',finishes.filter(value=>
    !current.includes(norm(value))&&!conflicts.some(([choice,existing])=>choice.test(norm(value))&&existing.test(current))
- ))];
+ ));
 }
 
 let quickIndex=-1;
@@ -1809,7 +1754,7 @@ function renderQuickCompletions(scope,context){
  quickIndex=-1;
  box.hidden=!choices.length;
  box.innerHTML=choices.map(({value,kind},index)=>
-   '<button class="btn" role="option" type="button" data-quick-choice="'+index+'">'+value+'<small>'+({product:'Изделие',material:'Материал',printing:'Печать',size:'Параметры',finish:'Обработка'}[kind]||'')+'</small></button>'
+   '<button class="btn" role="option" type="button" data-quick-choice="'+index+'">'+value+'<small>'+({product:'Изделие',material:'Материал',printing:'Печать',finish:'Обработка'}[kind]||'')+'</small></button>'
  ).join('');
 }
 
@@ -1818,81 +1763,24 @@ function putQuickSpecLine(scope,line){
  const caret=scope.start+line.length;
  quickSpecOrder.focus();
  quickSpecOrder.setSelectionRange(caret,caret);
- refreshQuickSpec(true);recognize();
+ refreshQuickSpec();recognize();
 }
 
 function chooseQuickCompletion(index){
  const scope=quickSpecScope(quickSpecOrder.value,quickSpecOrder.selectionStart),context=quickSpecContext(scope.text);
  const choice=quickCompletionChoices(scope,context)[index];
  if(!choice)return;
- if(choice.kind==='size'){
-   document.getElementById('quickSpecDetails').open=true;
-   quickField(!context.width?'width':!context.height?'height':'qty').focus();
-   return;
- }
  const line=choice.kind==='product'?choice.value:[scope.line,choice.value].filter(Boolean).join(', ');
  putQuickSpecLine(scope,line);
 }
 
-const quickSpecFields=['kind','material','printing','format','width','height','qty','finish'];
-const quickField=key=>document.getElementById('quick'+key[0].toUpperCase()+key.slice(1));
 const quickSpecOrder=document.getElementById('orderText');
-let quickSpecPreviousScope=null;
-
-function quickSpecMessage(message){
- const box=document.getElementById('quickSpecStatus');
- box.textContent=message;
- box.hidden=!message;
-}
-
-function refreshQuickSpec(force=false){
+function refreshQuickSpec(){
  const scope=quickSpecScope(quickSpecOrder.value,quickSpecOrder.selectionStart);
- if(!force&&quickSpecPreviousScope?.start===scope.start&&quickSpecPreviousScope?.text===scope.text)return;
- const was=quickSpecPreviousScope;
- const context=quickSpecContext(scope.text);
- renderQuickCompletions(scope,context);
- const kindInput=quickField('kind');
- if(context.kind||!force){
-   kindInput.value=context.kind||((was?.start===scope.start&&!was.contextKind)?kindInput.value:'');
- }
- kindInput.disabled=Boolean(context.kind)||context.complex;
- const template=quickSpecTemplates[kindInput.value];
- document.getElementById('quickSpecHint').textContent=context.complex
-   ?'Для быстрого ввода оставьте один размер и одну позицию в строке.'
-   :scope.text?'Поля из текущей строки заполнены. Недостающее можно подставить в ТЗ.'
-     :'Выберите шаблон или напишите начало позиции в ТЗ.';
- document.getElementById('quickApply').disabled=!template||context.complex;
- for(const key of quickSpecFields.slice(1)){
-   const input=quickField(key),wrap=quickField(key+'Wrap');
-   const existing=context[key]||'';
-   input.value=existing||template?.[key]||(template&&key==='qty'?'1':'');
-   input.readOnly=Boolean(existing);
-   input.disabled=key==='format'&&Boolean(existing||context.width&&context.height);
-   wrap.hidden=!template||context.complex||(key==='format'&&!['poly','duplication'].includes(kindInput.value))||
-     (key==='material'&&kindInput.value==='poster');
- }
- if(template&&quickField('format').value){
-   quickField('widthWrap').hidden=true;
-   quickField('heightWrap').hidden=true;
- }
- for(const [key,id] of [['materials','quickMaterials'],['printings','quickPrintings'],['finishes','quickFinishes']]){
-   document.getElementById(id).innerHTML=(template?.[key]||[]).map(v=>'<option>'+v+'</option>').join('');
- }
- quickSpecMessage('');
- quickSpecPreviousScope={...scope,contextKind:context.kind};
+ renderQuickCompletions(scope,quickSpecContext(scope.text));
 }
-
-function applyQuickSpec(event){
- event.preventDefault();
- const scope=quickSpecScope(quickSpecOrder.value,quickSpecOrder.selectionStart),context=quickSpecContext(scope.text);
- const draft=Object.fromEntries(quickSpecFields.map(key=>[key,quickField(key).value]));
- const result=buildQuickSpec(scope,context,draft);
- if(result.error){quickSpecMessage(result.error);return}
- putQuickSpecLine(scope,result.line);
- return recognize();
-}
-quickSpecOrder.addEventListener('input',()=>{refreshQuickSpec(true);recognize()});
-for(const event of ['click','focus','select'])quickSpecOrder.addEventListener(event,()=>refreshQuickSpec(true));
+quickSpecOrder.addEventListener('input',()=>{refreshQuickSpec();recognize()});
+for(const event of ['click','focus','select'])quickSpecOrder.addEventListener(event,refreshQuickSpec);
 // Collapsing suggestions on pointer blur moves the clicked card before mouseup.
 const specView=document.getElementById('autoView');
 let deferSpecClose=false;
@@ -1922,20 +1810,12 @@ quickSpecOrder.addEventListener('keydown',event=>{
    items[quickIndex].scrollIntoView({block:'nearest'});
  }else if(event.key==='Enter'&&quickIndex>=0){event.preventDefault();chooseQuickCompletion(quickIndex)}
 });
-quickField('kind').addEventListener('change',()=>refreshQuickSpec(true));
-quickField('format').addEventListener('change',()=>{
- for(const key of ['widthWrap','heightWrap'])quickField(key).hidden=Boolean(quickField('format').value);
-});
-document.getElementById('quickSpecForm').addEventListener('submit',applyQuickSpec);
 document.getElementById('quickSuggestions').addEventListener('click',event=>{
  const button=event.target.closest('button[data-quick-choice]');
  if(button)chooseQuickCompletion(Number(button.dataset.quickChoice));
 });
-refreshQuickSpec();
-document.getElementById('quickSuggestions').hidden=true;
 Promise.all([synonymReady,catalogReady]).then(()=>{
- const scope=quickSpecScope(quickSpecOrder.value,quickSpecOrder.selectionStart);
- if(document.activeElement===quickSpecOrder)renderQuickCompletions(scope,quickSpecContext(scope.text));
+ if(document.activeElement===quickSpecOrder)refreshQuickSpec();
 });
 function digitalPostUI(i,x){
  const p=x.post||(x.post=postFromText('',x.qty));
@@ -2106,7 +1986,7 @@ function renderDetected(){
  const box=document.getElementById('detected');if(!detected.length){box.innerHTML='';return}
  box.innerHTML=detected.map((x,i)=>{
   const sourceHtml=String(x.source||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
-  if(x.type==='unknown'&&quickSpecKind(x.source))return '<div class="detected-card"><b>'+sourceHtml+'</b><div class="note">Уточните размер или материал в ТЗ. Можно выбрать «Размеры и тираж» в подсказках.</div></div>';
+  if(x.type==='unknown'&&quickSpecKind(x.source))return '<div class="detected-card"><b>'+sourceHtml+'</b><div class="note">Уточните размер или материал в ТЗ.</div></div>';
   if(x.error||x.type==='unknown')return '<div class="detected-card"><div class="detected-head"><div><b>'+sourceHtml+'</b><div class="chips"><span class="chip warn">Не удалось определить материал или размер</span></div></div><button class="flagbtn" onclick="openDetectedError('+i+')">⚑ Сообщить об ошибке</button></div></div>';
 
   if(x.type==='installation_work'){
