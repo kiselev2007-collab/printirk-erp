@@ -639,3 +639,14 @@ test('1.5: edging and mounting components cannot silently disappear from an esti
    await c.recognize(line+', '+addon);assert.ok(c.run('liveQuote(detected[0]).error'),addon);
  }
 });
+
+test('specific tariff required instead of unrelated material or silent badge resizing',async()=>{
+ const c=await calculator();
+ for(const line of ['Значок 56 мм 100 шт','Наклейки на авто 1000х500 мм','Бумажные этикетки 50х50 мм 100 шт']){
+   const [x]=await c.recognize(line);
+   assert.equal(x.type,'manual',line);
+   assert.equal(c.addAll().length,0);
+ }
+ await c.recognize('Значок 55 мм 100 шт');
+ assert.equal(c.run('liveQuote(detected[0]).price'),3300);
+});
