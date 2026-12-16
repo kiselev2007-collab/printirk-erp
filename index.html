@@ -230,7 +230,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 </div>
 
 <script>
-const CALC_VERSION='stickers-2026-12-16.50';
+const CALC_VERSION='stickers-2026-12-16.51';
 const ordersDemoToken=new URLSearchParams(location.search||'').get('ordersDemo');
 const embeddedOrderDemo=Boolean(ordersDemoToken&&typeof window!=='undefined'&&window.parent!==window
   &&document.referrer&&new URL(document.referrer).origin===location.origin);
@@ -2913,6 +2913,8 @@ function renderDetected(){
  detected.forEach((x,i)=>{if(x.type==='sign_plate'||x.type==='pockets')refreshPlate(i);else updateQuote(i)});
 }
 for(const type of ['input','change'])document.getElementById('detected').addEventListener(type,event=>{
+ // For selects, wait for onchange to store the new value before refreshing dependent options.
+ if(type==='input'&&event.target.tagName==='SELECT')return;
  const card=event.target.closest('.detected-card');
  if(!card)return;
  const i=Array.from(document.getElementById('detected').children).indexOf(card);
