@@ -251,7 +251,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 </div>
 
 <script>
-const CALC_VERSION='live-spec-2026-12-16.44';
+const CALC_VERSION='digital-posters-2026-12-16.45';
 const ordersDemoToken=new URLSearchParams(location.search||'').get('ordersDemo');
 const embeddedOrderDemo=Boolean(ordersDemoToken&&typeof window!=='undefined'&&window.parent!==window
   &&document.referrer&&new URL(document.referrer).origin===location.origin);
@@ -1538,8 +1538,18 @@ function parseBaseLine(line,t){
  }
  const paperSticker=/накле(?:йк|ек)|этикет/.test(t) && (/цифр/.test(t)||/офсет/.test(t)||/бумажн[а-яё]*|на бумаге|самокле[а-яё]*\s+бумаж/.test(t));
  const namedPoly=/листов(?:к|ок)|буклет|флаер|винн[а-яё]*\s+карт|барн[а-яё]*\s+карт|меню|визит|визикт|открыт(?:к|ок)|приглаш|сертификат|серт|бланк|благодар|грамот|купон|абонем|абоним|билет|вкладыш/.test(t) || synonymMatch(t,'digital_product');
+ // A poster can use either sheet stock or a wide-format roll.
+ const posterName=/плакат/.test(t)?'Плакат':/постер/.test(t)?'Постер':'';
+ const posterSize=posterName&&parseSize(t);
+ const sheetSize=posterSize
+   ? Math.min(posterSize.wmm,posterSize.hmm)<=297&&Math.max(posterSize.wmm,posterSize.hmm)<=420
+   : fm&&Number(fm[1])>=3;
+ const widePoster=posterName&&(dpiExplicit||/широкоформат|интерьерн|постерн[а-я]*\s+бумаг|на\s+(?:рулоне|пл[её]нке)|orajet/.test(t));
+ const sheetPoster=posterName&&!widePoster&&(
+   /цифр|офсет/.test(t)||sheetSize&&(colorText||density||bwText)
+ );
  const genericPoly=!!(colorText&&(density||bw||bwText||hasTracingPaper(t))&&qty&&(fm||parseSize(t)));
- const poly=namedPoly||genericPoly||paperSticker;
+ const poly=posterName?sheetPoster:namedPoly||genericPoly||paperSticker;
  const lamSoft=/софт|soft\s*touch|силк/.test(t);
  if(paperSticker && /офсет/.test(t)){
    const ps=parseSize(t);
@@ -1564,17 +1574,21 @@ function parseBaseLine(line,t){
    const isA3=!format&&((Math.abs(size.wmm-297)<3&&Math.abs(size.hmm-420)<3)||(Math.abs(size.wmm-420)<3&&Math.abs(size.hmm-297)<3));
    let tech=/цифр/.test(t)?'digital':'';
    if(lamSoft) tech='digital';
+   else if(sheetPoster&&!tech&&(!qty||qty<=500))tech='digital';
    else if(!tech && ((qty&&qty<=500&&format!=='A3'&&!isA3)||bw||bwText)) tech='digital';
-   const reason=lamSoft?'Soft Touch доступен только в цифре':(!/цифр/.test(t)&&tech==='digital'?'тираж до 500 экз.':'явно указана цифра');
+   const reason=lamSoft?'Soft Touch доступен только в цифре'
+     :/цифр/.test(t)?'явно указана цифра'
+     :sheetPoster?'листовой формат и параметры печати'
+     :tech==='digital'?'тираж до 500 экз.':'';
    const paperKey=paperSticker?'Самоклеющаяся':digitalPaperKeyFromText(t,density||80);
-   const productKind=paperSticker?'Наклейка':digitalProductKind(t);
+   const productKind=paperSticker?'Наклейка':posterName||digitalProductKind(t);
    if(paperSticker&&/цифр/.test(t))tech='digital';
    const post=postFromText(t,qty||1);if(folded)post.bigs=Math.max(1,post.bigs);
    return {source:line,type:'poly',productKind,format,finishedFormat,folded,suggestedDensity,color:colorText||'4+0',density:density||80,paperKey,qty:qty||1,w:size.w,h:size.h,wmm:size.wmm,hmm:size.hmm,technology:tech,technologyReason:paperSticker&&tech==='digital'?'бумажная самоклейка · цифровая печать':reason,lamination:parseDigitalLamination(t),post};
  }
  if(!size)return {source:line,type:'unknown',error:'Не найден размер'};
  if(/постер|плакат/.test(t)){
-   return {source:line,type:'poster',density:density||0,dpi,qty:qty||1,w:size.w,h:size.h,wmm:size.wmm,hmm:size.hmm,edgeCut:/резк[^,;]*край/.test(t),laminate:/ламинац|ламинир/.test(t)};
+   return {source:line,type:'poster',sheetAlternative:!!sheetSize&&!widePoster,density:density||0,dpi,qty:qty||1,w:size.w,h:size.h,wmm:size.wmm,hmm:size.hmm,edgeCut:/резк[^,;]*край/.test(t),laminate:/ламинац|ламинир/.test(t)};
  }
  let type='unknown';
  if(/банн?ер|сетк/.test(t)||synonymMatch(t,'banner'))type='banner';
@@ -1677,7 +1691,7 @@ const quickSpecTemplates={
  sign_plate:{title:'Табличка',materials:['Пластик 3 мм','Пластик 5 мм','Акрил прозрачный 3 мм','Композит белый'],printings:['прямая УФ-печать CMYK','плёнка 720 dpi','плёнка 1440 dpi'],finishes:['ламинация','фрезеровка','2 скрытых крепления','4 отверстия','заворот фона']},
  stand:{title:'Стенд',materials:['ПВХ 3 мм','ПВХ 5 мм','ПВХ 8 мм','ПВХ 10 мм','Композит белый','Акрил прозрачный 3 мм'],printings:['плёнка 720 dpi','плёнка 1440 dpi','прямая УФ-печать'],finishes:['4 кармана А4','2 кармана А5','2 скрытых крепления','4 отверстия','ламинация','фрезеровка']},
  duplication:{title:'Тиражирование',materials:['80 г','Газетная 48 г','Офсетная 160 г'],printings:['1+0','1+1'],finishes:['нумерация','листоподборка','1 скоба','фальцовка','пружина','1 биг']},
- poly:{title:'Цифровая печать',material:'80 г',printing:'4+0',materials:['80 г','130 г','170 г','300 г','калька','калька 150 г','калька 200 г'],printings:['4+0','4+4','1+0','1+1'],finishes:['резка в край','Soft Touch','скругление углов','биговка','фальцовка','нумерация','листоподборка','1 скоба']}
+ poly:{title:'Цифровая печать',material:'80 г',printing:'4+0',materials:['80 г','130 г','170 г','300 г','калька','калька 150 г','калька 200 г'],printings:['4+0','4+4','1+0','1+1'],finishes:['резка в край','глянцевая ламинация','матовая ламинация','Soft Touch','скругление углов','биговка','фальцовка','нумерация','листоподборка','1 скоба']}
 };
 
 function quickSpecKind(text){
@@ -1773,7 +1787,8 @@ function quickCompletionChoices(scope,context){
    const parsed=parseLine(scope.text+(parseSize(norm(scope.text))?'':', 1000×1000 мм'));
    const product=wideProduct(parsed.productId||kind);
    const methods=product?Object.keys(product.prices||{}).map(dpi=>dpi+' dpi'):template.printings;
-   return [...options('printing',methods),...sizes];
+   const sheetMethods=kind==='poster'&&parseLine(scope.text).sheetAlternative?quickSpecTemplates.poly.printings:[];
+   return [...options('printing',[...sheetMethods,...methods]),...sizes];
  }
  const current=norm(scope.text);
  const conflicts=[
@@ -2327,7 +2342,7 @@ function renderDetected(){
   if(x.type==='poly'){
     const tech=x.technology||'',sides=/\+[14]$/.test(x.color)?'двусторонняя':'односторонняя',opt=tech==='digital'?bestDigitalOption(x):null;
     const materialChip=/^\d+$/.test(String(x.paperKey||''))?(x.density+' гр.'):(x.paperKey||x.density+' гр.');
-    let chips='<span class="chip">'+(x.format||Math.round(x.wmm)+'×'+Math.round(x.hmm)+' мм')+'</span><span class="chip">'+x.color+' · '+sides+'</span><span class="chip">'+materialChip+'</span><span class="chip">'+x.qty+' шт.</span>';
+    let chips='<span class="chip">'+(x.format||Math.round(x.wmm)+'×'+Math.round(x.hmm)+' мм')+'</span><span class="chip">'+x.color+' · '+sides+'</span><span class="chip">'+materialChip+'</span>';
     if(x.folded)chips+='<span class="chip auto">Готовый '+(x.finishedFormat||'размер')+' в сгибе · печать '+(x.format||summarySize(x))+'</span>';
     if(x.suggestedDensity)chips+='<span class="chip">Для «плотные» предложено 300 г/м² · можно изменить</span>';
     if(tech==='digital'&&x.technologyReason) chips+='<span class="chip auto">Автовыбор: цифра · '+x.technologyReason+'</span>';
@@ -2352,6 +2367,7 @@ function renderDetected(){
     '<div class="field"><label>Красочность</label><select onchange="detected['+i+'].color=this.value;renderDetected()">'+colorOpts+'</select></div>'+
     '<div class="field"><label>Бумага / материал</label><select onchange="detected['+i+'].paperKey=this.value;if(/^\\d+$/.test(this.value))detected['+i+'].density=+this.value;renderDetected()">'+paperOpts+'</select></div></div>';
     controls+=opInput('Тираж, шт.',x.qty,'detected['+i+'].qty=+this.value',1);
+
     if(tech==='digital')controls+='<details class="more-ops" '+(hasDigitalPost(x)?'open':'')+'><summary>Обработка цифровой печати</summary>'+digitalPostUI(i,x)+'</details>';
     return '<div class="detected-card"><div class="detected-head"><div><b>'+(x.productKind||'Полиграфия')+'</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div>'+controls+'</div>';
   }
@@ -2917,7 +2933,7 @@ function calculatePart(x,autoItems,alert,renderAuto){
 
  if(x.type==='poster'){
    const area=x.w*x.h*x.qty,per=2*(x.w+x.h),prod=wideProduct('poster'),rate=Number(prod?.prices?.[String(x.dpi)]||0),costRate=Number(prod?.costs_per_m2?.[String(x.dpi)]||0);
-   if(!rate){alert('Для постера '+x.dpi+' dpi нет подтверждённой цены в прайсе.');return}
+   if(!rate){alert(x.sheetAlternative?'Для цифровой печати укажите красочность (например, 4+0) или плотность бумаги в ТЗ. Для широкоформатной выберите dpi.':'Для постера '+x.dpi+' dpi нет подтверждённой цены в прайсе.');return}
    name='Постер '+x.dpi+' dpi';const printSale=area*rate;price=printSale;cost=area*costRate;details.push('печать '+(x.contour?area.toFixed(4):area.toFixed(2))+' м² × '+money(rate)+'/м² — '+money(printSale));addMinimumRecommendation(details,'печати постера',wideFormatSection().minimums_rub?.poster||149,printSale);
    const cut=widePost('cut_edge');if(x.edgeCut){cost+=per*Number(cut?.cost||20)*x.qty;price+=per*Number(cut?.price||22)*x.qty;details.push('резка в край '+(per*x.qty).toFixed(2)+' п.м. × '+money(Number(cut?.price||22))+'/п.м. — '+money(per*Number(cut?.price||22)*x.qty))}
    if(x.laminate){const lam=wideLam(x),ls=area*Number(lam?.price||274);price+=ls;cost+=area*Number(lam?.cost||54.78);details.push('ламинация '+wideLam(x).name+' · '+area.toFixed(2)+' м² × '+money(Number(lam?.price||274))+'/м² — '+money(ls));addMinimumRecommendation(details,'ламинации',wideFormatSection().minimums_rub?.wide_lamination||199,ls)}
@@ -3129,7 +3145,7 @@ function autoSummaryLabel(item){
    if(post.numbering)ops.push('нумерация');
    if(post.binding&&post.binding!=='none')ops.push('переплёт '+post.binding);
    if(x.foil)ops.push('фольгирование');
-   if(x.lamination&&x.lamination!=='none')ops.push(({gloss:'глянцевая ламинация',matte:'матовая ламинация',soft_touch:'Soft Touch'})[x.lamination]||'ламинация '+x.lamination);
+   if(x.lamination&&x.lamination!=='none')ops.push(({roll_gloss:'рулонная глянцевая ламинация 32 мкм, две стороны',roll_matte:'рулонная матовая ламинация 32 мкм, две стороны',roll_soft:'Soft Touch 32 мкм, две стороны',gloss:'глянцевая ламинация',matte:'матовая ламинация',soft_touch:'Soft Touch'})[x.lamination]||'ламинация '+x.lamination);
    return [item.name,x.format?'':summarySize(x),x.qty+' шт.',...ops].filter(Boolean).join(' · ');
  }
  return String(item.source||item.name||'Позиция').replace(/\s+/g,' ').trim();
