@@ -230,7 +230,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 </div>
 
 <script>
-const CALC_VERSION='design-2026-12-16.49';
+const CALC_VERSION='stickers-2026-12-16.50';
 const ordersDemoToken=new URLSearchParams(location.search||'').get('ordersDemo');
 const embeddedOrderDemo=Boolean(ordersDemoToken&&typeof window!=='undefined'&&window.parent!==window
   &&document.referrer&&new URL(document.referrer).origin===location.origin);
@@ -505,6 +505,7 @@ function managerPriceConditions(cond,path){
 }
 function managerPriceRows(sec,key){
  if(sec?.status&&/historical|needs_price_refresh|needs_review/i.test(sec.status))return [];
+ if(key==='paper_stickers')return stickerPriceRows(sec);
  if(key==='design')return designRows(sec);
  if(Object.hasOwn(editionTitles,key))return editionRows(sec,key);
  if(key==='wobblers')return []; // источник 4.2 содержит #REF! в расчётах
@@ -578,7 +579,7 @@ function parseSize(t){
 const formatsMM={A0:[841,1189],A1:[594,841],A2:[420,594],A3:[297,420],A4:[210,297],A5:[148,210],A6:[105,148],A7:[74,105]};
 function splitSizeList(line){
   const sizes=[...line.matchAll(/\d+(?:[.,]\d+)?\s*(?:мм|см|м)?\s*[xх×*]\s*\d+(?:[.,]\d+)?\s*(?:мм|см|м)?/gi)];
-  if(sizes.length<2||!/банн?ер|пл[её]н|самокле|наклей|постер|плакат/i.test(line))return [line];
+  if(sizes.length<2||!/банн?ер|пл[её]н|самокле|наклей|стикер|этикет|постер|плакат/i.test(line))return [line];
   const groups=[];
   for(const size of sizes){
     const end=size.index+size[0].length;
@@ -594,6 +595,7 @@ function splitSizeList(line){
 function splitPositions(raw,assignments=false){
   let s=String(raw||'').replace(/\r/g,'\n');
   s=s.replace(/(дизайн|макет|верстка|вёрстка)[^\n;]*/gi,part=>part.replace(/\s+\+\s+(?=текст|лого|фото|картин|в[её]рстк|[04](?:\s|$))/gi,', '));
+  s=s.replace(/(накле[а-яё]*|стикер[а-яё]*|этикет[а-яё]*)[^\n;]*/gi,p=>p.replace(/\s+\+\s+(?=ламин|матов|глян|плоттер|контур|резк|выборк|монтажн|демонтаж|[04](?:\s|$))/gi,', '));
   s=s.replace(/(?:^|\n|\s)(\d{1,2})[.)]\s+/g,'\n$1. ');
   const fragments=s.split(/\n+|;\s*|\s+\+\s+/).map(x=>x.replace(/^\s*(?:[-•]|\d{1,2}[.)])\s*/,'').trim()).filter(Boolean);
   const parts=[];
@@ -603,7 +605,7 @@ function splitPositions(raw,assignments=false){
     else parts.push(fragment);
   }
   const hasSize=x=>/\d+(?:[.,]\d+)?\s*(?:мм|см|м)?\s*[xх×*]\s*\d+(?:[.,]\d+)?/i.test(x)||/(?:^|[^0-9a-zа-яё])(?:а|a)\s*[3-7](?=$|[^0-9a-zа-яё])/i.test(x);
-  const materialHeader=x=>/банн?ер|пл[её]н|перф|ораджет|orajet|оракал|oracal|самокле|постер|плакат|беклит|бэклит|backlit/i.test(x);
+  const materialHeader=x=>/банн?ер|пл[её]н|перф|ораджет|orajet|оракал|oracal|самокле|стикер|наклейк|этикет|постер|плакат|беклит|бэклит|backlit/i.test(x);
   const ownMaterial=x=>materialHeader(x);
   const out=[];let context='',assignment=null;
   for(let i=0;i<parts.length;i++){
@@ -628,8 +630,8 @@ function parseAssignments(raw){
  return splitPositions(raw,true).flatMap(assignment=>{
    const items=assignment.lines.flatMap(splitSizeList).map(parseLine);
    const settings=x=>JSON.stringify(Object.fromEntries(Object.entries(x).filter(([key])=>!['source','qty','w','h','wmm','hmm'].includes(key))));
-   if(items.length<2||!['film','film_work','banner'].includes(items[0].type)||items.some(x=>x.error||x.invalidReason||settings(x)!==settings(items[0])))return items;
-   const sizes=items.map(x=>({w:x.w,h:x.h,wmm:x.w*1000,hmm:x.h*1000,qty:x.qty}));
+   if(items.length<2||!['film','film_work','banner','sticker'].includes(items[0].type)||items.some(x=>x.error||x.invalidReason||settings(x)!==settings(items[0])))return items;
+   const sizes=items.map(x=>x.type==='sticker'?{w:x.wmm/1000,h:x.hmm/1000,wmm:x.wmm,hmm:x.hmm,qty:x.qty}:{w:x.w,h:x.h,wmm:x.w*1000,hmm:x.h*1000,qty:x.qty});
    return [{...items[0],source:assignment.source,sizes,qty:sizes.reduce((sum,x)=>sum+x.qty,0)}];
  });
 }
@@ -882,7 +884,7 @@ function parseDesign(line,t){
   ['house',/домик/.test(t)],['quarter',/квартал|трехблоч/.test(t)],['pocket',/календарик|карманн[а-я]*\s+календар|календар[а-я]*\s+карманн/.test(t)],
   ['booklet',/буклет/.test(t)],['flyer',/фла[ей]?ер|пригла|открытк/.test(t)],['leaflet',/листов/.test(t)],
   ['poster',/плакат|афиш|постер/.test(t)],['ad',/объявлен/.test(t)],['gift',/круж[ке]|футбол/.test(t)],
-  ['discount',/дисконт/.test(t)],['label',/этикет/.test(t)],['logo',/логотип|(?:^|\s)лого(?:$|\s|,)/.test(t)]
+  ['discount',/дисконт/.test(t)],['label',/этикет|накле(?:йк|ек)/.test(t)],['logo',/логотип|(?:^|\s)лого(?:$|\s|,)/.test(t)]
  ];
  let kind=matches.find(([,yes])=>yes)?.[0]||'';
  const fmt=t.match(/(?:^|[^а-яa-z0-9])[аa]\s*([0-7])(?=$|[^0-9а-яa-z])/)?.[1];
@@ -988,6 +990,7 @@ function serviceCard(i,title,sourceHtml,controls){
  return '<div class="detected-card"><div class="detected-head"><div><b>'+title+'</b><small style="display:block">'+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div>'+controls+'</div>';
 }
 function mergeServiceDraft(old,row){
+ if(row.type==='sticker')return mergeSticker(old,row);
  if(old?.type!=='design'||row.type!=='design')return mergeBannerDraft(old,row);
  const prev=parseLine(old.source);
  if(prev.kind!==row.kind||row.mismatch)return row;
@@ -1059,6 +1062,301 @@ function editionControls(i,x){
  return '<div class="edit-grid sizes">'+fields+opInput('Тираж, шт.',x.qty,path+'.qty=+this.value;updateQuote('+i+')',1)+'</div><small>'+hint+'</small>';
 }
 
+// One editable sticker draft. Never interpret a missing technology as white film.
+const stickerModes={'':'Выберите технологию',film:'Плёнка',digital:'Бумага · цифровая печать',offset:'Бумага · офсет'};
+const stickerShapes={rect:'Прямоугольник',circle:'Круг',oval:'Овал',triangle:'Треугольник',custom:'По контуру'};
+const stickerLams={none:'Нет',gloss:'Глянцевая',matte:'Матовая'};
+const stickerFilms={film_white:'Белая',film_transparent:'Прозрачная',film_perforated:'Перфорированная',film_translucent:'Транслюцентная'};
+function stickerDimensions(t){
+ const fmt=t.match(/(?:^|[^а-яa-z0-9])[аa]\s*([0-7])(?=$|[^а-яa-z0-9])/)?.[1];
+ const d=t.match(/(?:[ø⌀∅]|(?:^|[\s,])(?:диам(?:етр[а-я]*)?\.?|[dд]))\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*(мм|см|м(?![а-я]))?/)||
+   t.match(/(?:кругл[а-я]*|круг)(?:\s+(?:накле[а-я]*|этикет[а-я]*|стикер[а-я]*))?\s+(\d+(?:[.,]\d+)?)\s*(мм|см|м(?![а-я]))/);
+ const shape=/треугол/.test(t)?'triangle':/овал/.test(t)?'oval':d||/(?:^|[^а-я])кругл(?!ен)|(?:^|\s)круг(?:\s|$)/.test(t)?'circle':/фигур|произвольн/.test(t)?'custom':'rect';
+ const size=parseSize(t);
+ const f=fmt?formatsMM['A'+fmt]:null;
+ const diameter=d?meters(d[1],d[2]||'мм')*1000:0;
+ const wmm=diameter||size?.wmm||f?.[0]||0,hmm=diameter||size?.hmm||f?.[1]||0;
+ return {shape,wmm:+wmm.toFixed(4),hmm:+hmm.toFixed(4)};
+}
+function stickerText(line,t){
+ if(!/накле(?:йк|ек|ечк)|этикет(?:к|ок)|стикер|самоклейк|самоклеящ[а-я]*\s+бумаг|самоклей(?![а-я])/.test(t))return null;
+ if(/журнал|стенд|таблич|шильд|банн?ер|брошюр|папк|футбол|термотрансфер|ромайор|ромайер|romayor|термоэтикет|рулон[а-я]*\s+этикет|этикет[а-я]*\s+в\s+рулон/.test(t))return null;
+ t=t.replace(/(\d)\s+на\s+(?=\d)/g,'$1×');
+ const auto=/на\s+(?:авто|машин)|автомобил|автонакле/.test(t);
+ const digital=/цифр|диджитал/.test(t),offset=/оф+сет|оффсет|офс[.](?:\s|$)/.test(t);
+ const paper=/бумаг|бумаж/.test(t);
+ const film=auto||/пленк|пленоч|винил|оракал|ораджет|оражет|ora[dcjk]|перфор|широкоформат|дпи|dpi|интерьерн[а-я]*\s+печат/.test(t.replace(/монтажн[а-я]*\s+пленк[а-я]*/g,''))||hasUv(t);
+ const conflict=(digital&&offset)||(film&&(digital||offset||paper));
+ const mode=conflict?'':digital?'digital':offset?'offset':film?'film':'';
+ const cleaned=t.replace(/без\s+(?:ламинац[а-я]*|ламинир[а-я]*|резк[а-я]*|контурн[а-я]*\s+резк[а-я]*|выборк[а-я]*|монтажн[а-я]*\s+пленк[а-я]*)/g,'');
+ const dims=stickerDimensions(t);
+ const quantity=t.replace(/\d+(?:[.,]\d+)?\s*(?:мм|см|м)?\s*[xх×*]\s*\d+(?:[.,]\d+)?\s*(?:мм|см|м(?![а-я]))?/g,' ')
+   .replace(/(?:(?:^|[^а-яa-z0-9])[аa]\s*[0-7](?!\d)|[14]\s*\+\s*[014]|(?:[ø⌀∅]|(?:^|[\s,])(?:диаметр|[dд]))\s*\d+|\d+\s*(?:dpi|дпи|мм|см|мкм|проход))/g,' ')
+   .replace(/(?:^|(?<=\s))(\d{1,3})[\s\u00a0](\d{3})(?=\s*(?:шт|экз))/g,'$1$2');
+ const explicit=quantity.match(/(?:тираж|кол-?во|количество)\s*[:=—–-]?\s*(\d+)|(?:^|[^\d])(\d+)\s*(?:шт|штук|экз|накле|стикер|этикет)/);
+ const bare=dims.wmm&&quantity.match(/(?:^|[\s,])(\d+)\s*$/)?.[1];
+ const qty=explicit?Number(explicit[1]??explicit[2]):Number(bare||parseProductQuantity(quantity))||(mode==='film'?1:0);
+ const dpi=Number(t.match(/(\d+)\s*(?:dpi|дпи)/)?.[1]||0);
+ const productId=/перфор/.test(t)?'film_perforated':/прозрач/.test(t)?'film_transparent':/транслю/.test(t)?'film_translucent':'film_white';
+ const contour=/контур|плоттер|выборк|выруб|высеч|фигур/.test(cleaned)||dims.shape!=='rect';
+ const edge=!contour&&/резк|обрез/.test(cleaned);
+ const lam=/софт|силк|soft\s*touch/.test(cleaned)?'soft':/глиттер/.test(cleaned)?'glitter':/ламин/.test(cleaned)?(/напольн/.test(cleaned)?'floor':/ламин[^,]*ora[d]?jet|ora[d]?jet[^,]*ламин/.test(cleaned)?'orajet':/матов|матлам/.test(cleaned)?'matte':'gloss'):'none';
+ const extra=filmWorkFromText(t);
+ return {type:'sticker',source:line,mode,paper,conflict,auto,...dims,qty,productId,dpi:dpi||(productId==='film_perforated'&&!auto?240:720),uv:hasUv(t),
+  color:/1\s*\+\s*0|ч\s*\/?\s*б|черно.бел/.test(t)?'1+0':'4+0',doubleSided:/[14]\s*\+\s*[14]|двух?сторон|2\s*сторон/.test(t),
+  lamination:lam,cut:contour?'contour':edge?'edge':'none',passes:Number(cleaned.match(/(\d+)\s*(?:резов|проход)/)?.[1]||1),
+  round:/скруг|кругление\s+угл|закруг/.test(cleaned),weed:/выборк/.test(cleaned),
+  mountingFilm:/монтажн[а-я]*\s+плен|монтажк/.test(cleaned),...extra,
+  specialStock:/светоблок|беклит|бэклит|оракал|ora[ck]al|светоотраж|магнитн|3951/.test(t)};
+}
+function stickerShapeSize(x){
+ return x.shape==='circle'?'Ø'+summaryNumber(x.wmm)+' мм':summaryNumber(x.wmm)+'×'+summaryNumber(x.hmm)+' мм';
+}
+function stickerSet(i,k,v){
+ const x=detected[i];
+ x[k]=v;
+ if(k==='mode'&&v==='film'&&!x.qty&&!/(?:^|\D)0\s*шт/.test(x.source))x.qty=1;
+ if(k==='mode'){
+   x.conflict=false;
+   if(v==='offset'){x.round=false;x.lamination='none';x.cut=x.shape==='rect'?'none':'contour';x.color='4+0'}
+   if(v!=='film'){x.mountingFilm=x.weed=x.filmMount=x.filmRemove=x.uv=false;x.productId='film_white'}
+   if(v!=='digital')x.round=false;
+   if(v==='film'&&['glitter','soft'].includes(x.lamination))x.lamination='none';
+   if(v==='digital'&&['floor','orajet'].includes(x.lamination))x.lamination='none';
+ }
+ if(k==='productId'&&x.auto){x.dpi=720;renderDetected();return}
+ if(k==='productId'){
+   const rates=wideProduct(v)?.prices||{};
+   if(!rates[x.dpi])x.dpi=Number(Object.keys(rates)[0]);
+ }
+ if(k==='shape'){
+   if(v!=='rect')x.round=false;
+   if(v==='circle')x.hmm=x.wmm;
+   x.cut=v==='rect'?'none':'contour';
+ }
+ renderDetected();
+}
+function mergeSticker(old,row){
+ if(old?.type!=='sticker'||row.type!=='sticker'||row.sizes||old.sizes)return row;
+ const before=parseLine(old.source);
+ if(before.mode!==row.mode&&before.mode)return row;
+ if(row.conflict&&row.source!==before.source)return row;
+ if(!before.mode&&row.mode&&old.mode&&old.mode!==row.mode){
+   for(const k of ['qty','wmm','hmm','shape'])if(before[k]===row[k])row[k]=old[k];
+   return row;
+ }
+ for(const key of ['mode','productId','dpi','color','cut','lamination','round','mountingFilm','weed','filmMount','filmRemove','qty','passes','shape','wmm','hmm']){
+   if(before[key]===row[key]&&old[key]!==before[key]&&!(row.conflict&&key==='mode'))row[key]=old[key];
+ }
+ if(old.mode&&!before.mode&&row.mode===old.mode&&row.qty===1&&!before.qty&&old.qty>1&&!/\d+\s*(шт|экз)/.test(row.source))row.qty=old.qty;
+ if(row.shape==='circle'&&row.wmm&&!row.hmm)row.hmm=row.wmm;
+ if(row.shape!=='rect'&&before.shape!==row.shape)row.cut='contour';
+ return row;
+}
+
+function stickerSuggestions(t){
+ const x=parseLine(t);
+ if(!x.mode)return x.paper?['цифра','офсет']:['на плёнке','на бумаге, цифра','на бумаге, офсет'];
+ if(x.mode==='offset')return (x.shape==='circle'?['Ø50 мм','Ø70 мм','Ø95 мм','Ø110 мм']:['А4','А5','А6','50×90 мм','круг Ø50 мм','круг Ø70 мм']).filter(()=>!x.wmm)
+   .concat(x.qty?[]:['500 шт','1000 шт','2000 шт']);
+ if(x.mode==='digital')return [!x.wmm?'А4':'',!x.wmm?'А5':'',!x.wmm?'круг Ø50 мм':'',x.cut==='none'?'плоттерная резка':'',x.cut==='none'?'резка в край':'',x.lamination==='none'?'глянцевая ламинация':'',x.lamination==='none'?'матовая ламинация':'',x.shape==='rect'&&!x.round?'скругление углов':''].filter(Boolean);
+ return [!x.auto&&!/dpi|дпи/.test(t)?'720 dpi':'',!x.auto&&!/dpi|дпи/.test(t)?'360 dpi':'',x.cut==='none'&&!x.auto?'контурная резка':'',x.cut==='none'&&!x.auto?'резка в край':'',x.lamination==='none'?'глянцевая ламинация':'',x.lamination==='none'?'матовая ламинация':'',!x.mountingFilm&&!x.auto?'монтажная плёнка':''].filter(Boolean);
+}
+function stickerControls(i,x){
+ const path='detected['+i+']';
+ const select=(title,k,values,number=false)=>opSelect(title,opOptions(values,x[k]),'stickerSet('+i+',\''+k+'\','+(number?'+':'')+'this.value)');
+ const input=(title,k,step=1)=>opInput(title,x[k],path+'.'+k+'=+this.value;'+(k==='wmm'&&x.shape==='circle'?path+'.hmm=+this.value;':'')+'updateQuote('+i+')',step,step);
+ const check=(title,k)=>'<label class="check"><input type="checkbox" '+(x[k]?'checked':'')+' onchange="'+path+'.'+k+'=this.checked;updateQuote('+i+')"> '+title+'</label>';
+ let fields=select('Материал и печать','mode',stickerModes)+select('Форма','shape',stickerShapes);
+ const circle=x.shape==='circle';
+ let sizes=x.sizes?detectedSizesUI(x):'<div class="edit-grid sizes">'+input(circle?'Диаметр, мм':'Ширина, мм','wmm',0.1)+(circle?'':input('Высота, мм','hmm',0.1))+(x.mode==='offset'?'':input('Тираж, шт.','qty'))+'</div>';
+ let finish='';
+ if(x.mode==='film'){
+   if(x.auto){
+     fields+=select('Плёнка для авто','productId',{film_white:'Orajet',film_perforated:'Перфорированная'});
+   }else fields+=select('Плёнка','productId',stickerFilms);
+   const dpi=x.auto?(x.productId==='film_white'?[360,720]:[720]):Object.keys(wideProduct(x.productId)?.prices||{});
+   if(!x.uv)fields+=select('Качество','dpi',Object.fromEntries([...new Set([...dpi.map(Number),x.dpi])].map(d=>[d,d+' dpi'])),true);
+   if(!x.auto)finish+=select('Резка','cut',{none:'Нет',edge:'В край',contour:'По контуру'});
+   finish+=select('Ламинация','lamination',x.auto?stickerLams:{...stickerLams,orajet:'ORAJET',floor:'Напольная'});
+   if(!x.auto){
+     finish+=check('Монтажная плёнка','mountingFilm');
+     if(x.cut==='contour'||x.weed)finish+=check('Выборка','weed');
+   }
+ }else if(x.mode==='digital'){
+   fields+=select('Красочность','color',{'4+0':'4+0','1+0':'1+0'});
+   finish+=select('Резка','cut',{none:'Нет',edge:'В край',contour:'Плоттер на А3'});
+   if(x.cut==='edge')finish+=input('Проходов резки','passes');
+   finish+=select('Рулонная ламинация','lamination',{...stickerLams,soft:'Soft Touch',glitter:'Глиттер'});
+   if(x.shape==='rect')finish+=check('Скругление углов','round');
+ }
+ if(x.mode==='offset'&&!x.sizes){
+   // Dimensions can change without redrawing the card. Refresh the offered print runs in stickerNote.
+   sizes+='<div class="edit-grid"><label>Тираж из прайса<select id="sticker-run-'+i+'" onchange="if(this.value)stickerSet('+i+',\'qty\',+this.value)"></select></label></div>';
+ }
+ const ops=finish?'<div class="edit-grid">'+finish+'</div>':'';
+ const work=x.mode==='film'&&!x.auto?'<details class="more-ops" '+(x.filmMount||x.filmRemove?'open':'')+'><summary>Монтаж и демонтаж</summary><div class="edit-grid">'+filmWorkUI(i,x)+'</div></details>':'';
+ return '<div class="edit-grid">'+fields+'</div>'+sizes+ops+work+'<small style="display:block;margin-top:8px" id="sticker-info-'+i+'"></small>';
+}
+function stickerQuote(x){
+ if(!x.mode)return {error:x.conflict?'В ТЗ несколько технологий. Выберите одну.':'Выберите материал и способ печати'};
+ if(x.auto&&x.mode!=='film')return {error:'Для авто выберите плёнку'};
+ if(x.doubleSided)return {error:'Проверьте красочность. Для наклеек нужна односторонняя печать.'};
+ if(!(x.wmm>0&&x.hmm>0))return {error:x.shape==='circle'?'Укажите диаметр':'Укажите размер'};
+ if(x.shape==='circle'&&x.wmm!==x.hmm)return {error:'Для круга укажите одинаковые стороны или диаметр'};
+ if(!Number.isSafeInteger(x.qty)||x.qty<1)return {error:'Введите тираж в штуках'};
+ if(x.shape!=='rect'&&x.cut!=='contour')return {error:'Для этой формы нужна контурная резка'};
+ if(x.mode!=='film'&&(x.filmMount||x.filmRemove||x.weed||x.mountingFilm||x.uv))return {error:'Проверьте обработку. Эта операция доступна для плёнки.'};
+ if(x.mode!=='digital'&&x.round)return {error:'Скругление углов требует отдельного согласования'};
+ if(x.specialStock)return {error:'Для этого материала требуется отдельный тариф. Уточните ТЗ.'};
+ const part={...x,w:x.wmm/1000,h:x.hmm/1000};
+ if(x.mode==='film'&&!['none','gloss','matte','orajet','floor'].includes(x.lamination))return {error:'Проверьте ламинацию для плёнки'};
+ const result=x.mode==='film'?stickerFilm(part):x.mode==='digital'?stickerDigital(part):stickerOffset(part);
+ if(result.error)return result;
+ if(!(result.price>0&&Number.isFinite(result.price)))return {error:'Не найден тариф по указанным параметрам'};
+ const label=(x.auto?'Наклейки на авто':/этикет/i.test(x.source)?'Этикетки':'Наклейки')+' · '+stickerModes[x.mode];
+ result.name=label+' · '+(x.shape==='rect'||x.shape==='circle'?'':stickerShapes[x.shape]+' ')+stickerShapeSize(x)+' · '+x.qty+' шт.';
+ result.price=+result.price.toFixed(6);
+ return {cost:0,costKnown:false,...result,parsed:JSON.stringify(x),source:x.source};
+}
+
+function stickerDigital(x){
+ if(!['none','gloss','matte','soft','glitter'].includes(x.lamination))return {error:'Выберите ламинацию для цифровой печати'};
+ if(x.cut==='edge'&&(!Number.isSafeInteger(x.passes)||x.passes<1))return {error:'Введите количество проходов резки'};
+ if(x.round&&x.shape!=='rect')return {error:'Скругление углов доступно для прямоугольника'};
+ const spec=paperStickerSection().digital;
+ const format=Object.keys(formatsMM).find(k=>{
+   const [w,h]=formatsMM[k];return x.wmm===w&&x.hmm===h||x.hmm===w&&x.wmm===h;
+ })||'';
+ const job={...x,format,paperKey:spec.paper_key,post:{round:x.round,cutPasses:x.cut==='edge'?x.passes:0},
+  lamination:x.lamination==='none'?'none':'roll_'+x.lamination};
+ const plot=x.cut==='contour';
+ const opts=digitalOptions(job).filter(o=>!o.invalid&&(!plot||o.fmt==='A3'));
+ if(!opts.length)return {error:'Проверьте габариты и формат листа цифровой печати'};
+ const offers=[];
+ for(const opt of opts){
+   const pp=digitalPostCalc(job,opt);
+   const details=[opt.name+' · '+opt.sheets+' лист. по '+opt.up+' шт.',
+     'Печать '+x.color+' · '+opt.sheets+' × '+exactRub(opt.unit),
+     'Самоклеящаяся бумага · '+opt.sheets+' × '+exactRub(opt.paper.sale)];
+   let price=opt.sale;
+   if(plot){
+     const rate=tierPrice(spec.plotter.A3,opt.sheets);
+     if(!rate)continue;
+     const cut=rate*opt.sheets;
+     price+=cut;
+     details.push('Плоттер А3 · '+opt.sheets+' × '+exactRub(rate)+' = '+exactRub(cut));
+     if(price<spec.plotter.minimum_with_print){
+       price=spec.plotter.minimum_with_print;
+       details.push('Минимум с печатью · '+money(price));
+     }
+   }else addMinimumRecommendation(details,'цифрового заказа',digitalSection().minimum_order_rub,price+pp.sale);
+   price+=pp.sale;
+   details.push(...pp.parts);
+   offers.push({price,details,cost:opt.cost+pp.cost,costKnown:!plot});
+ }
+ return offers.sort((a,b)=>a.price-b.price)[0]||{error:'Плоттер по 3.7 указан до 100 листов А3. Уточните цену.'};
+}
+function offsetStickerTable(x){
+ const sec=paperStickerSection().offset;
+ if(!(x.wmm&&x.hmm))return {error:'Укажите размер'};
+ const same=r=>r.w===x.wmm&&r.h===x.hmm||r.h===x.wmm&&r.w===x.hmm;
+ const contains=r=>x.wmm<=r.w&&x.hmm<=r.h||x.hmm<=r.w&&x.wmm<=r.h;
+ const row=x.shape==='rect'?sec.rectangles.filter(contains).sort((a,b)=>a.w*a.h-b.w*b.h)[0]:
+     sec.shapes.find(r=>r.shape===x.shape&&same(r));
+ if(!row)return {error:x.shape==='circle'?'Доступны диаметры 50, 70, 95, 110 мм. Другой размер требует согласования.':'Нет подходящего штампа или размера в прайсе «Самоклей»'};
+ const tiers=row.tirages||(row.prices.length===sec.detailed_tirages.length?sec.detailed_tirages:sec.tirages);
+ return {sec,row,tiers,exact:same(row)};
+}
+function stickerOffset(x){
+ if(x.color!=='4+0'||x.lamination!=='none'||x.shape==='rect'&&x.cut==='contour')
+   return {error:'В офсетной сетке нет этой обработки или красочности. Уточните ТЗ.'};
+ const {sec,row,tiers,error,exact}=offsetStickerTable(x);
+ if(error)return {error};
+ if(x.qty<sec.minimum_qty)return {error:'Офсет · от '+sec.minimum_qty+' шт.'};
+ const idx=tiers.indexOf(x.qty);
+ const price=row.prices[idx];
+ if(!(price>0))return {error:'Выберите тираж из прайса · '+tiers.join(', ')+' шт.'};
+ const details=[(exact?'Самоклей · ':'Ближайший больший размер · ')+row.name,'Цена за тираж '+x.qty+' шт. · '+money(price)];
+ if(x.shape!=='rect')details.push('Высечка по форме учтена в цене тиража');
+ addMinimumRecommendation(details,'офсетных наклеек',sec.minimum_order_rub,price);
+ return {price,details};
+}
+function stickerFilm(x){
+ if(x.auto)return vehicleStickerQuote(x);
+ if(x.weed&&x.cut!=='contour')return {error:'Для выборки укажите контурную резку'};
+ const plot=catalogData.sections.plotter_cut;
+ if(x.cut==='contour'&&Math.min(x.w,x.h)>plot.max_cut_width_m)return {error:'Ширина резки до '+summaryNumber(plot.max_cut_width_m)+' м. Уточните раскладку.'};
+ const film={...x,type:'film',contour:x.cut==='contour',edgeCut:x.cut==='edge',laminate:x.lamination!=='none'};
+ const result=liveQuote(film);
+ if(result.error)return result;
+ if(x.weed){
+   const tariff=plot.work.find(v=>v.name==='Выборка');
+   const area=technologicalArea(x.w,x.h,x.qty,productionSpacingMm('contour_cut_stickers',2));
+   const extra=tariff.price*area;
+   result.price+=extra;result.details.push('Выборка · '+money(extra));
+   addMinimumRecommendation(result.details,'выборки',tariff.minimum,extra);result.costKnown=false;
+ }
+ result.details.unshift(stickerFilms[x.productId]+' · '+(x.uv?'УФ':x.dpi+' dpi'));
+ return result;
+}
+function vehicleStickerQuote(x){
+ if(x.uv||x.cut!=='none'||x.mountingFilm||x.weed||x.filmMount||x.filmRemove||!['none','gloss','matte'].includes(x.lamination))
+   return {error:'Для 1.7 уточните монтаж и обработку отдельно'};
+ const tariffs=catalogData.sections.vehicle_graphics.items;
+ const rate=tariffs.find(r=>r.id===x.productId+'_'+x.dpi);
+ if(!rate)return {error:'По 1.7 доступны Orajet 360 и 720 dpi, перфорация 720 dpi'};
+ const area=Math.max(1,x.w*x.h*x.qty);
+ const lam=x.lamination==='none'?0:tariffs.find(r=>r.id==='auto_lam').price;
+ const details=['Авто 1.7 · '+rate.name,'Расчётная площадь '+summaryNumber(area,4)+' м² (от 1 м²) × '+exactRub(rate.price)];
+ if(lam)details.push('Ламинация · '+exactRub(lam)+'/м²');
+ return {price:area*(rate.price+lam),details};
+}
+function stickerPriceRows(sec){
+ const off=sec.offset,rows=[];
+ for(const r of [...off.rectangles,...off.shapes]){
+   const tiers=r.tirages||(r.prices.length===off.detailed_tirages.length?off.detailed_tirages:off.tirages);
+   r.prices.forEach((p,i)=>rows.push({name:'Наклейки · '+r.name,conditions:'Самоклей · офсет · '+tiers[i]+' шт.',price:money(p)+' за тираж'}));
+ }
+ for(const sheet of ['SRA4','SRA3']){
+   const rate=digitalSection().paper_addons_irku?.[sheet]?.[sec.digital.paper_key]?.sale;
+   if(rate)rows.push({name:'Наклейки · цифра · '+sheet,conditions:'Самоклеящаяся бумага, доплата к печати 3.7',price:money(rate)+'/лист'});
+ }
+ for(const [a,b,p] of sec.digital.plotter.A3)rows.push({name:'Наклейки · плоттер А3',conditions:a+'–'+b+' листов · минимум с печатью '+money(sec.digital.plotter.minimum_with_print),price:money(p)+'/лист'});
+ return rows;
+}
+function thermalQuote(x){
+ const spec=catalogData.sections.thermal_transfer_labels.standard;
+ if(!Number.isSafeInteger(x.qty)||x.qty<spec.minimum_qty)return {error:'Термотрансфер · от '+spec.minimum_qty+' шт.'};
+ const unit=editionUnit(spec.tiers,x.qty);
+ return {name:'Термотрансферные этикетки 29×19 мм · '+x.qty+' шт.',details:['В рулоне · 1+0 · '+x.qty+' × '+exactRub(unit)],price:+(unit*x.qty).toFixed(2),cost:0,costKnown:false,source:x.source,parsed:JSON.stringify(x)};
+}
+function stickerNote(i,x,item){
+ const note=document.getElementById('sticker-info-'+i);
+ if(!note)return;
+ const run=document.getElementById('sticker-run-'+i);
+ if(run&&x.mode==='offset'){
+   const {tiers}=offsetStickerTable(x);
+   run.disabled=!tiers;
+   run.innerHTML='<option value="">'+(x.qty&&!tiers?.includes(x.qty)?x.qty+' шт. · нет в прайсе':tiers?'Выберите тираж':'Уточните размер')+'</option>'+
+     (tiers||[]).map(n=>'<option value="'+n+'" '+(x.qty===n?'selected':'')+'>'+n+' шт.</option>').join('');
+ }
+ const msg=x.mode==='digital'?'Раздел 3.7 · печать и бумага на каждый лист':x.mode==='offset'?'Прайс «Самоклей» · офсет от 500 шт.':x.auto?'Авто · 1.7, без монтажа':x.mode==='film'?'Плёнка · печать и обработка по площади':'Выберите один из трёх способов печати';
+ note.textContent=item.error?msg:item.details.join(' · ');
+}
+
+function stickerSummary(item,x){
+ const sizes=x.sizes?.map(s=>stickerShapeSize({...x,...s})+' × '+s.qty+' шт.').join(', ');
+ const ops=[];
+ if(x.mode==='film')ops.push((x.auto&&x.productId==='film_white'?'Orajet':stickerFilms[x.productId])+' · '+(x.uv?'УФ':x.dpi+' dpi'));
+ else ops.push(x.color);
+ if(x.cut==='edge')ops.push('резка в край'+(x.mode==='digital'?' · проходов '+x.passes:''));
+ if(x.cut==='contour')ops.push(x.mode==='offset'?'высечка':x.mode==='digital'?'плоттер А3':'контурная резка');
+ if(x.lamination!=='none')ops.push('ламинация '+({...stickerLams,floor:'напольная',orajet:'ORAJET',soft:'Soft Touch',glitter:'глиттер'})[x.lamination]);
+ for(const [k,label] of Object.entries({weed:'выборка',round:'скругление углов',mountingFilm:'монтажная плёнка',filmMount:'монтаж',filmRemove:'демонтаж'}))if(x[k])ops.push(label);
+ return [item.name,sizes,...ops].filter(Boolean).join(' · ');
+}
+
 function parseLine(line){
  line=String(line);
  const t=norm(normalizeQuickSpecLine(line)).replace(/стикер[а-я]*/g,'наклейки').replace(/ризограф[а-я]*|тиражк[а-я]*/g,'тиражирование')
@@ -1069,12 +1367,16 @@ function parseLine(line){
  const manual=invalidReason=>({type:'manual',source:line,invalidReason});
  const badge=t.match(/знач(?:к|ок)[а-я]*\s*(?:[øдd]\s*)?(\d+)\s*мм/);
  if(badge&&Number(badge[1])!==badgesSection().badge_mm)return manual('В прайсе значок Ø55 мм. Уточните диаметр.');
- if(/накле[а-я]*\s+на\s+(?:авто|машин)|оклейк[а-я]*\s+авто/.test(t))
-   return manual('Выберите тариф оклейки авто по 1.7. Плёнка и монтаж рассчитываются отдельно.');
- if(/бумажн[а-я]*\s+этикет|этикет[а-я]*\s+бумажн/.test(t)&&!/самокле|цифр/.test(t))
-   return manual('Уточните технологию. Для бумажных этикеток на Romayor действует отдельный прайс.');
- if(/термотрансфер[а-я]*\s+этикет|этикет[а-я]*\s+термотрансфер/.test(t))
-   return manual('Термотрансферные этикетки · стандарт 29×19 мм от 1000 шт. Уточните стоимость по прайсу.');
+ if(/термотрансфер|термоэтикет|рулон[а-я]*\s+этикет|этикет[а-я]*\s+в\s+рулон/.test(t)){
+   const size=parseSize(t);
+   if(!/термотрансфер/.test(t)||/4\s*\+|цветн|ламин|резк/.test(t)||size&&!(Math.min(size.wmm,size.hmm)===19&&Math.max(size.wmm,size.hmm)===29))
+     return manual('Рулонные этикетки · проверьте технологию. Стандарт термотрансфера 29×19 мм, 1+0.');
+   return {type:'thermal',source:line,qty:parseProductQuantity(t)};
+ }
+ if(/ромайор|ромайер|romayor/.test(t)&&/этикет/.test(t))return manual('Этикетки Romayor на бумаге 65 г требуют отдельного расчёта.');
+ const sticker=stickerText(line,t);
+ if(sticker)return sticker;
+ if(/оклейк[а-я]*\s+авто/.test(t))return manual('Для комплексной оклейки проверьте тариф по 1.7.');
 
  if(/воблер|визитниц|^флаг(?:и|ов|а|\s|$)|неонов[а-я]*\s+вывеск|цифров[а-я]*\s+упаковк/.test(t))
    return {type:'manual',source:line,invalidReason:/воблер/.test(t)?'В прайсе 4.2 ошибка формулы. Согласуйте стоимость воблеров.':'Требуется проверка актуальной цены у менеджера.'};
@@ -1218,17 +1520,7 @@ function technologicalArea(w,h,qty,gapMm){
  const g=gapMm/1000;
  return (w+g)*(h+g)*qty;
 }
-function nearestOffsetStickerSize(wmm,hmm,qty){
- const sec=paperStickerSection().offset||{},rows=sec.rectangles||[],tir=sec.tirages||[],detail=sec.detailed_tirages||[];
- const fits=r=>((wmm<=r.w&&hmm<=r.h)||(wmm<=r.h&&hmm<=r.w));
- const candidates=rows.filter(fits).sort((a,b)=>(a.w*a.h)-(b.w*b.h));
- for(const r of candidates){
-   const useTir=r.prices.length===detail.length?detail:tir;
-   const idx=useTir.indexOf(qty);
-   if(idx>=0&&r.prices[idx]!=null)return {row:r,price:Number(r.prices[idx]),tirages:useTir};
- }
- return {row:candidates[0]||null,price:null,tirages:(candidates[0]?.prices?.length===detail.length?detail:tir)};
-}
+
 function tierPrice(tiers,count,extendLast=false){
  for(const r of (tiers||[])) if(count>=+r[0]&&count<=+r[1]) return +r[2];
  if(extendLast&&tiers?.length&&count>+tiers.at(-1)[1])return +tiers.at(-1)[2];
@@ -1789,10 +2081,7 @@ function parseBaseLine(line,t){
  const genericPoly=!!(colorText&&(density||bw||bwText||hasTracingPaper(t))&&qty&&(fm||parseSize(t)));
  const poly=!bannerMention&&(posterName?sheetPoster:namedPoly||genericPoly||paperSticker);
  const lamSoft=/софт|soft\s*touch|силк/.test(t);
- if(paperSticker && /офсет/.test(t)){
-   const ps=parseSize(t);
-   return {source:line,type:'offset_sticker',qty:qty||0,w:ps?.w||0,h:ps?.h||0,wmm:ps?.wmm||0,hmm:ps?.hmm||0,color:'4+0'};
- }
+
  if(poly && /офсет/.test(t) && !lamSoft){
    return {source:line,type:'offset',format:fm?'A'+fm[1]:'',color:colorText||'4+0',density:density||130,qty};
  }
@@ -1941,6 +2230,7 @@ async function recognize(){
 }
 
 const quickSpecTemplates={
+ sticker:{title:'Наклейки'},
  design:{title:'Дизайн'},notepads:{title:'Блокнот'},folders:{title:'Папка А4'},discount_cards:{title:'Дисконтная карта'},
  banner:{title:'Баннер',materials:['290 г','300 г','400 г литой','440 г','510 г литой','транслюцентный 440 г','баннерная сетка'],printings:['240 dpi','360 dpi'],finishes:['люверсы через 300 мм','люверсы по углам','резка в край','проклейка по периметру','усиление края верёвкой','ветровые карманы']},
  film:{title:'Плёнка',materials:['белая','прозрачная','перфорированная','транслюцентная','бэклит'],printings:['240 dpi','360 dpi','720 dpi','1440 dpi','УФ-печать'],finishes:['резка в край','контур по макету','глянцевая ламинация','матовая ламинация','напольная ламинация','ламинация ORAJET','монтажная плёнка']},
@@ -2007,14 +2297,15 @@ function quickCompletionChoices(scope,context){
  const options=(kind,values)=>values.map(value=>({kind,value}));
  if(!context.kind){
    const start=norm(scope.line);
-   return options('product',[...new Set([...Object.values(quickSpecTemplates).map(spec=>spec.title),'Макет','Вёрстка','Редизайн','Листовка','Флаер','Плакат','Стикеры','Наклейка','Шильдик','Ризограф'])]
+   return options('product',[...new Set([...Object.values(quickSpecTemplates).map(spec=>spec.title),'Макет','Вёрстка','Редизайн','Листовка','Флаер','Плакат','Стикеры','Наклейка','Этикетки','Шильдик','Ризограф'])]
      .filter(title=>norm(title).startsWith(start)));
  }
  const {kind,material,printing}=context;
  const template=quickSpecTemplates[kind];
+ if(kind==='sticker')return options('material',stickerSuggestions(scope.text));
  if(kind==='design')return options('service',designSuggestions(scope.text));
  if(Object.hasOwn(editionTitles,kind))return [];
- if(kind==='film'&&/стикер|наклейк/i.test(scope.text)&&!/пл[её]н|бумаж|самокле|dpi|дпи|цифр|офсет/i.test(scope.text))return options('material',['на плёнке','на бумаге, цифра','на бумаге, офсет']);
+
  if(!material&&template.materials)return options('material',template.materials);
  if(!printing){
    const parsed=parseLine(scope.text+(parseSize(norm(scope.text))?'':', 1000×1000 мм'));
@@ -2306,6 +2597,8 @@ function renderDetected(){
  const box=document.getElementById('detected');if(!detected.length){box.innerHTML='';return}
  box.innerHTML=detected.map((x,i)=>{
   const sourceHtml=String(x.source||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
+  if(x.type==='sticker')return serviceCard(i,x.auto?'Наклейки на авто':/этикет/i.test(x.source)?'Этикетки':'Наклейки',sourceHtml,stickerControls(i,x));
+  if(x.type==='thermal')return serviceCard(i,'Этикетки · термотрансфер 29×19 мм · 1+0',sourceHtml,'<div class="edit-grid">'+opInput('Тираж, шт.',x.qty,'detected['+i+'].qty=+this.value;updateQuote('+i+')',1000)+'</div>');
   if(x.type==='design')return serviceCard(i,'Дизайн и макеты',sourceHtml,designControls(i,x));
   if(Object.hasOwn(editionTitles,x.type))return serviceCard(i,editionTitles[x.type],sourceHtml,editionControls(i,x));
   if(x.type==='manual')return serviceCard(i,'Требуется уточнение',sourceHtml,'');
@@ -2591,14 +2884,7 @@ function renderDetected(){
     return '<div class="detected-card"><div class="detected-head"><div><b>Постерная бумага</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div>'+wideUI(i,x)+'</div>';
   }
 
-  if(x.type==='offset_sticker'){
-    const sec=paperStickerSection().offset||{},match=nearestOffsetStickerSize(x.wmm,x.hmm,x.qty);
-    let chips='<span class="chip">'+Math.round(x.wmm)+'×'+Math.round(x.hmm)+' мм</span><span class="chip">'+x.qty+' шт.</span><span class="chip">бумажная самоклейка</span><span class="chip auto">офсет</span>';
-    if(match.row)chips+='<span class="chip '+(match.price!=null?'auto':'warn')+'">ближайший размер: '+match.row.name+'</span>';
-    if(!x.qty||x.qty<(sec.minimum_qty||500))chips+='<span class="chip warn">минимальный тираж '+(sec.minimum_qty||500)+' шт.</span>';
-    else if(match.price==null)chips+='<span class="chip warn">для этого тиража нет готовой цены</span>';
-    return '<div class="detected-card"><div class="detected-head"><div><b>Наклейки на бумажной самоклейке — офсет</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div></div>';
-  }
+
 
   if(x.type==='offset'){
     const standard=x.density===130;
@@ -2710,7 +2996,7 @@ function liveQuote(x){
  }
  if(!parts.length||parts.some(p=>!Number.isFinite(p.price)||p.price<0))return {error:'Нет подтверждённой суммы'};
  if(!x.sizes)return parts[0];
- return {name:parts[0].name,cost:parts.reduce((sum,p)=>sum+p.cost,0),price:parts.reduce((sum,p)=>sum+p.price,0),
+ return {name:x.type==='sticker'?'Наклейки · '+stickerModes[x.mode]+' · '+parts.length+' размера':parts[0].name,cost:parts.reduce((sum,p)=>sum+p.cost,0),price:parts.reduce((sum,p)=>sum+p.price,0),
    costKnown:parts.every(p=>p.costKnown!==false),source:x.source,parsed:JSON.stringify(x),
    details:parts.flatMap((p,j)=>[summarySize(x.sizes[j])+' · '+x.sizes[j].qty+' шт. — '+money(p.price),...p.details])};
 }
@@ -2720,7 +3006,7 @@ function addDetected(i){
  if(item.error){alert(item.error);return}
  const prev=autoItems.indexOf(addedRows.get(x));
  if(prev>=0&&autoItems[prev].parsed===item.parsed)return;
- if(prev<0||x.type==='banner')autoItems.push(item);
+ if(prev<0||['banner','sticker'].includes(x.type))autoItems.push(item);
  else autoItems[prev]=item;
  addedRows.set(x,item);
  renderAuto();
@@ -2730,12 +3016,13 @@ function updateQuote(i){
  const box=document.getElementById('quote-'+i),x=detected[i];
  if(!box||!x)return;
  const item=liveQuote(x);
+ if(x.type==='sticker')stickerNote(i,x,item);
  const previous=addedRows.get(x),exists=previous&&autoItems.includes(previous);
  const same=exists&&!item.error&&previous.parsed===item.parsed;
  const btn=document.getElementById('add-'+i);
  if(btn){
    btn.disabled=!!item.error||!!same;
-   btn.textContent=same?'Добавлено ✓':exists&&x.type!=='banner'?'Обновить':'Добавить';
+   btn.textContent=same?'Добавлено ✓':exists&&!['banner','sticker'].includes(x.type)?'Обновить':'Добавить';
  }
  if(x.type==='banner'){
    const note=document.getElementById('banner-note-'+i);
@@ -2746,6 +3033,11 @@ function updateQuote(i){
  box.dataset.error=item.error?'yes':'no';
 }
 function calculatePart(x,autoItems,alert,renderAuto){
+ if(x.type==='sticker'||x.type==='thermal'){
+   const item=x.type==='thermal'?thermalQuote(x):stickerQuote(x);
+   if(item.error){alert(item.error);return}
+   autoItems.push(item);renderAuto();return;
+ }
  const details=[];let cost=0,price=0,name='';
  if(x.type==='design'||Object.hasOwn(editionTitles,x.type)){
    const q=x.type==='design'?designQuote(x):editionQuote(x);
@@ -3116,19 +3408,7 @@ function calculatePart(x,autoItems,alert,renderAuto){
    autoItems.push({name,cost,price,details,source:x.source,parsed:JSON.stringify(x)});renderAuto();return;
  }
 
- if(x.type==='offset_sticker'){
-   const sec=paperStickerSection().offset||{};
-   if(!x.wmm||!x.hmm||!x.qty){alert('Для офсетных наклеек нужны размер и тираж.');return}
-   if(x.qty<(sec.minimum_qty||500)){alert('Офсетные наклейки: минимальный тираж '+(sec.minimum_qty||500)+' шт.');return}
-   const match=nearestOffsetStickerSize(x.wmm,x.hmm,x.qty);
-   if(!match.row){alert('Не найден ближайший размер наклейки в прайсе «Самоклей».');return}
-   if(match.price==null){alert('Для ближайшего размера «'+match.row.name+'» нет готовой цены на тираж '+x.qty+' шт.');return}
-   name='Наклейки '+Math.round(x.wmm)+'×'+Math.round(x.hmm)+' мм · офсетная самоклейка';
-   price=match.price;addMinimumRecommendation(details,'офсетных наклеек',sec.minimum_order_rub||700,price);
-   cost=0;
-   details.push('ближайший прайсовый размер: '+match.row.name,'тираж '+x.qty+' шт. — '+money(price),'бумажная самоклейка · офсет','себестоимость: не задана в прайсе');
-   autoItems.push({name,cost,price,costKnown:false,details,source:x.source,parsed:JSON.stringify(x)});renderAuto();return;
- }
+
 
  if(x.type==='poly'){
    if(!x.technology){alert('Выберите технологию: цифра или офсет.');return}
@@ -3239,31 +3519,21 @@ function calculatePart(x,autoItems,alert,renderAuto){
   const rate=Number(prod.prices?.[String(x.dpi)]||0),costRate=Number(prod.costs_per_m2?.[String(x.dpi)]||0);
   if(!rate){alert('Для «'+prod.name+'» нет подтверждённой цены '+x.dpi+' dpi.');return}
   if(!costRate&&prod.cost_status==='needs_confirmation'){alert('Продажная цена для «'+prod.name+'» подтверждена, но себестоимость требует уточнения. Расчёт временно заблокирован, чтобы не показывать неверную маржу.');return}
-  const lam=x.lamination||(x.laminate?(x.lamMatte?'matte':'gloss'):'none'),combo=wideFormatSection().standard_combos||{};
-  if((x.productId||'film_white')==='film_white'&&x.dpi===720&&x.contour){
-    const cfg=lam!=='none'?combo.white_film_720_contour_lamination:combo.white_film_720_contour;
-    const contourRate=Number((catalogData?.sections?.plotter_cut?.work||[]).find(z=>/Контурная резка после печати/i.test(z.name||''))?.price||990);
-    const lamRate=lam!=='none'?Number(wideLam(x)?.price||274):0;
-    const printSale=area*rate,lamSale=area*lamRate,contourSale=area*contourRate;
-    price=printSale+lamSale+contourSale;addMinimumRecommendation(details,'печати + контурной резки',cfg?.minimum_order_rub||0,price);
-    cost=area*Number(cfg?.cost_per_m2||costRate);
-    details.push('печать '+area.toFixed(4)+' м² × '+money(rate)+'/м² — '+money(printSale));
-    if(lamSale)details.push('ламинация '+wideLam(x).name+' · '+area.toFixed(4)+' м² × '+money(lamRate)+'/м² — '+money(lamSale));
-    details.push('контурная резка '+area.toFixed(4)+' м² × '+money(contourRate)+'/м² — '+money(contourSale));
-  }else{
+  const lam=x.lamination||(x.laminate?(x.lamMatte?'matte':'gloss'):'none');
+
     const printSale=area*rate;
     price=printSale;cost=area*costRate;
     details.push('печать '+area.toFixed(2)+' м² × '+money(rate)+'/м² — '+money(printSale));addMinimumRecommendation(details,'печати на плёнке',wideFormatSection().minimums_rub?.film||299,printSale);
     if(lam!=='none'){const lp=wideLam(x),ls=area*Number(lp?.price||274);price+=ls;cost+=area*Number(lp?.cost||54.78);details.push('ламинация '+wideLam(x).name+' · '+area.toFixed(2)+' м² × '+money(Number(lp?.price||274))+'/м² — '+money(ls));addMinimumRecommendation(details,'ламинации',wideFormatSection().minimums_rub?.wide_lamination||199,ls)}
-    if(x.contour){const plot=catalogData?.sections?.plotter_cut,work=(plot?.work||[]).find(z=>/Контурная резка наклеек/.test(z.name||''));const cs=area*Number(work?.price||990);price+=cs;details.push('контурная резка '+area.toFixed(4)+' м² × '+money(Number(work?.price||990))+'/м² — '+money(cs));addMinimumRecommendation(details,'контурной резки',work?.minimum||399,cs)}
+    if(x.contour){const plot=catalogData?.sections?.plotter_cut,work=(plot?.work||[]).find(z=>/Контурная резка/.test(z.name||''));if(!work?.price){alert('Нет тарифа на контурную резку');return}const cs=area*work.price;price+=cs;details.push('контурная резка '+area.toFixed(4)+' м² × '+money(work.price)+'/м² — '+money(cs));addMinimumRecommendation(details,'контурной резки',work?.minimum||399,cs)}
     else if(x.edgeCut){const cut=widePost('cut_edge'),cutLen=per*x.qty,cutRate=Number(cut?.price||22),cutSale=cutLen*cutRate;price+=cutSale;cost+=cutLen*Number(cut?.cost||20);details.push('резка в край '+cutLen.toFixed(2)+' п.м. × '+money(cutRate)+'/п.м. — '+money(cutSale))}
-  }
+
  }
  if(x.type==='film'&&x.mountingFilm){
    const mounting=widePost('mounting_film');
    price+=area*mounting.price;details.push('Монтажная плёнка '+summaryNumber(area)+' м² — '+money(area*mounting.price));
  }
- autoItems.push(withFilmWork({name,cost,price,costKnown:!(x.mountingFilm||['floor','orajet'].includes(x.lamination)),details,source:x.source,parsed:JSON.stringify(x)}));renderAuto();
+ autoItems.push(withFilmWork({name,cost,price,costKnown:!(x.contour||x.mountingFilm||['floor','orajet'].includes(x.lamination)),details,source:x.source,parsed:JSON.stringify(x)}));renderAuto();
 }
 function summaryNumber(v,digits=2){
  const x=Number(v||0);if(!Number.isFinite(x))return '';
@@ -3279,6 +3549,8 @@ function summarySize(x){
 function autoSummaryLabel(item){
  let x=null;try{x=JSON.parse(item.parsed||'null')}catch(e){}
  if(!x)return item.source||item.name||'Позиция';
+ if(x.type==='sticker')return stickerSummary(item,x);
+ if(x.type==='thermal')return item.name;
  if(x.type==='design'||Object.hasOwn(editionTitles,x.type))return item.name;
  if(x.type==='installation_work')return item.name+(summarySize(x)?' '+summarySize(x):'')+(x.night?' · ночной монтаж':'')+(x.specialEquipment?' · со спецтехникой':'');
  if(x.type==='poly'&&x.folded){
