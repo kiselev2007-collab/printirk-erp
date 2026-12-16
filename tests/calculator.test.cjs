@@ -642,11 +642,116 @@ test('1.5: edging and mounting components cannot silently disappear from an esti
 
 test('specific tariff required instead of unrelated material or silent badge resizing',async()=>{
  const c=await calculator();
- for(const line of ['Значок 56 мм 100 шт','Наклейки на авто 1000х500 мм','Бумажные этикетки 50х50 мм 100 шт']){
+ for(const line of ['Значок 56 мм 100 шт','Оклейка авто 1000х500 мм','Бумажные этикетки Romayor 50х50 мм 100 шт']){
    const [x]=await c.recognize(line);
    assert.equal(x.type,'manual',line);
    assert.equal(c.addAll().length,0);
  }
  await c.recognize('Значок 55 мм 100 шт');
  assert.equal(c.run('liveQuote(detected[0]).price'),3300);
+});
+
+test('sticker draft requires an explicit technology. Text and manual edits keep dimensions',async()=>{
+ const c=await calculator();
+ for(const text of ['Наклейки','стикеры 50х90 мм 500 шт','Бумажные этикетки 50х50 мм 100 шт','Наклейки на бумаге А4 1000 шт']){
+  const [x]=await c.recognize(text);
+  assert.equal(x.type,'sticker');assert.equal(x.mode,'');
+  assert.match(c.elements.get('detected').innerHTML,/Материал и печать/);
+  assert.equal(c.addAll().length,0);
+ }
+ await c.recognize('Наклейки 50 на 90 мм 500 шт');
+ c.run("stickerSet(0,'mode','digital')");
+ assert.equal(c.run('liveQuote(detected[0]).price'),1386);
+ c.run("stickerSet(0,'mode','offset')");
+ assert.equal(c.run('liveQuote(detected[0]).price'),1170);
+ assert.equal(c.run('detected[0].wmm'),50);assert.equal(c.run('detected[0].qty'),500);
+ const html=c.elements.get('detected').innerHTML;
+ assert.match(html,/Тираж из прайса/);assert.doesNotMatch(html,/Монтажная плёнка|Плоттер на А3|Скругление углов/);
+ await c.recognize('стикеры');
+ c.run("stickerSet(0,'mode','film');detected[0].dpi=360");
+ await c.recognize('стикеры 90×50 мм 100 шт');
+ assert.equal(c.run('detected[0].mode'),'film');
+ assert.equal(c.run('detected[0].dpi'),360);
+ assert.match(c.elements.get('detected').innerHTML,/Монтажная плёнка/);
+});
+test('Самоклей: shape, orientation, exact run and no substitution of other lists',async()=>{
+ const c=await calculator();
+ for(const [t,expected] of [['круг Ø50 мм 500 шт',1499],['круг 70 мм 1000 шт',3900],['д95 4000 шт',17000],
+   ['Ø110 мм 5000 шт',23900],['треугольные 87х90 мм 1000 шт',5990],['А4 500 шт',8280],['А5 1000 шт',7110],
+   ['А6 1 000 шт',4230],['90×50 мм 500 шт',1170],['25×40 мм 500 шт',468],['50х60 мм 2000 шт',2025]]){
+  await c.recognize('Наклейки офсет '+t);
+  assert.equal(c.run('liveQuote(detected[0]).price'),expected,t);
+ }
+ for(const t of ['Ø50 мм 750 шт','А4 499 шт','Ø60 мм 1000 шт','50х90 500 шт с ламинацией','А4 4+4 1000 шт','А3 500 шт','50х60 мм 6000 шт','овал 60х90 мм 500 шт']){
+   await c.recognize('Стикеры офсет '+t);
+   assert.ok(c.run('liveQuote(detected[0]).error'),t);
+ }
+ await c.recognize('Круглые наклейки 50 мм на бумаге офсет 750 шт');
+ assert.match(c.elements.get('sticker-run-0').innerHTML,/750 шт. · нет в прайсе/);
+ assert.match(c.elements.get('sticker-run-0').innerHTML,/1000 шт/);
+ c.run("stickerSet(0,'qty',1000)");
+ const [q]=c.addAll();
+ assert.equal(q.price,2690);
+ assert.match(q.source,/750/);
+ assert.equal(JSON.parse(q.parsed).qty,1000);
+});
+test('digital adhesive paper is charged per actual sheet, plotter only on A3',async()=>{
+ const c=await calculator();
+ for(const [t,price] of [['А4 4+0 1 шт',51],['А3 4+0 1 шт',112],['50х50 мм 100 шт',255],['А4 100 шт',3300],['круг Ø50 мм 100 шт',990],['А3 12 шт плоттер',2400]]){
+   await c.recognize('Этикетки на бумаге цифра '+t);
+   const q=c.run('liveQuote(detected[0])');
+   assert.equal(q.price,price,t);
+   assert.ok(q.details.some(d=>/Самоклеящаяся бумага/.test(d)));
+   if(/плоттер|Ø/.test(t))assert.ok(q.details.some(d=>/Плоттер А3/.test(d)));
+ }
+ assert.doesNotMatch(c.elements.get('detected').innerHTML,/Монтажная плёнка|Биговка|Люверс|Переплёт/);
+ for(const text of ['Наклейки А3 101 шт цифра плоттер','Наклейки цифра 4+4 10 шт А4','наклейки А4 0 шт цифра']){
+   await c.recognize(text);assert.ok(c.run('liveQuote(detected[0]).error'),text);
+ }
+});
+test('film: separate operations use the current individual tariffs rather than bundle prices',async()=>{
+ const c=await calculator();
+ await c.recognize('Стикеры плёнка 1000х1000 мм 1 шт + ламинация + контурная резка');
+ const quote=()=>c.run('liveQuote(detected[0])');
+ const q=quote();
+ assert.equal(q.price,1868);
+ for(const term of ['печать ','ламинация ','контурная резка '])assert.equal(q.details.filter(d=>d.startsWith(term)).length,1);
+ c.run("catalogData.sections.plotter_cut.work.find(v=>v.name.startsWith('Контурная резка')).price=1000");
+ assert.equal(quote().price,1878);
+ c.run("catalogData.sections.plotter_cut.standard[3].price=1");
+ assert.equal(quote().price,1878);
+ await c.recognize('Наклейки плёнка 50х50 100 шт по контуру');
+ close(quote().price,.052*.052*100*(604+1000));
+ await c.recognize('Наклейки на плёнке 1200х1400 мм по контуру');
+ assert.ok(quote().error);
+});
+test('special labels, vehicle graphics, and design do not fall back to paper stickers',async()=>{
+ const c=await calculator();
+ for(const [t,v] of [['Термотрансферные этикетки 29х19 мм 1000 шт',600],['Наклейки на авто 1000х500 мм',603.9],
+   ['Наклейка на авто перфорированная 720 dpi 1х1 м',537.9],['Макет этикетки',990]]){
+   await c.recognize(t);close(c.run('liveQuote(detected[0]).price'),v);
+ }
+ for(const t of ['Этикетка Romayor 145х85 мм 500 шт','Термотрансферные этикетки 50х50 мм 1000 шт','Наклейки на авто 1х1м с монтажом']){
+   await c.recognize(t);assert.ok(c.run('liveQuote(detected[0]).error'),t);
+ }
+});
+test('sticker card adds edited sizes as independent lines with production details',async()=>{
+ const c=await calculator();
+ await c.recognize('Наклейки на плёнке 100х100 мм 100 шт контурная резка');
+ c.addAll();c.addAll();
+ assert.equal(c.run('autoItems.length'),1);
+ c.run('detected[0].wmm=150;addDetected(0)');
+ assert.equal(c.run('autoItems.length'),2);
+ assert.match(c.run('autoSummaryLabel(autoItems[0])'),/100×100 мм.*контурная резка/);
+ assert.match(c.run('autoSummaryLabel(autoItems[1])'),/150×100 мм/);
+});
+
+test('sticker shortcuts and count recognition never read the diameter or colour code as a run',async()=>{
+ const c=await calculator();
+ for(const [t,n] of [['Стикеры 4+0 А4, цифра 1 шт',1],['Наклейки офсет д50 1000',1000],
+   ['Наклейки 50х50 100 шт пленка',100],['Наклейки А4 4+0 цифра',0],['Этикетки 50х50 мм без ламинации цифра 100 шт',100]]){
+   const [x]=await c.recognize(t);assert.equal(x.qty,n,t);
+ }
+ await c.recognize('Макет наклейки');
+ assert.equal(c.run('liveQuote(detected[0]).price'),990);
 });
