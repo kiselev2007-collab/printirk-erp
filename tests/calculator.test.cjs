@@ -444,3 +444,39 @@ test('context suggestions use the current product and existing fields',async()=>
  assert.match(options('стикеры'),/на бумаге/);
  assert.doesNotMatch(options('постер 720 dpi'),/люверсы|монтажная/);
 });
+
+test('A3 poster with no quantity uses digital print and glossy roll lamination',async()=>{
+ const c=await calculator();
+ const [x]=await c.recognize('Плакат А3 4+0 130 гр., ламинация глянец');
+ assert.deepEqual([x.type,x.productKind,x.format,x.color,x.paperKey,x.qty,x.technology,x.lamination],
+   ['poly','Плакат','A3','4+0','130',1,'digital','roll_gloss']);
+ assert.match(c.elements.get('detected').innerHTML,/Обработка цифровой печати/);
+ const [added]=c.addAll();
+ assert.deepEqual(c.alerts,[]);close(added.price,93+37);
+ assert.match(added.details.join(' '),/Рулонная глянец.*37/);
+ assert.match(c.run('autoSummaryLabel(autoItems[0])'),/Плакат A3.*глянцевая ламинация/);
+});
+test('short-run sheet poster variants preserve quantity, finish and explicit technology',async()=>{
+ const c=await calculator();
+ for(const s of ['Постер A3 130 г 4+0 глянцевая ламинация, 10 шт','Плакат 420×297 мм 4+0 130 г, 10 шт, ламинация глянец']){
+   const [x]=await c.recognize(s);
+   assert.deepEqual([x.technology,x.qty,x.lamination],['digital',10,'roll_gloss']);
+   close(c.run('liveQuote(detected[0]).price'),920);
+ }
+ const [large]=await c.recognize('Плакат A3 130 г 4+0 1000 шт');
+ assert.equal(large.technology,'');
+ assert.equal((await c.recognize('Плакат А3 4+0 130 г, офсет, 1000 шт'))[0].type,'offset');
+ assert.equal((await c.recognize('Плакат А3 4+0 130 г, цифра, 1000 шт'))[0].technology,'digital');
+});
+test('sheet-format suggestions offer colour choices, explicit dpi and large posters stay wide',async()=>{
+ const c=await calculator();
+ const options=s=>c.run('(()=>{const text='+JSON.stringify(s)+';return quickCompletionChoices({text,line:text},quickSpecContext(text)).map(v=>v.value).join("|")})()');
+ assert.match(options('Плакат А3'),/4\+0/);
+ assert.match(options('Плакат А3 4+0 130 г'),/глянцевая ламинация/);
+ assert.doesNotMatch(options('Плакат А2'),/4\+0/);
+ for(const s of ['Плакат А3 4+0 130 г 720 dpi 10 шт','Постер А2 720 dpi','Плакат 600х800 мм 130 г 4+0 10 шт 720 dpi']){
+   const [x]=await c.recognize(s);
+   assert.deepEqual([x.type,x.dpi],['poster',720]);
+   assert.ok(c.run('liveQuote(detected[0]).price')>0);
+ }
+});
