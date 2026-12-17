@@ -13,7 +13,7 @@ async function test(){
   p.setDefaultTimeout(5000);
   await p.route('**/*',r=>{
    const u=new URL(r.request().url()),file=u.pathname.slice(1);
-   if(u.hostname!=='localhost'||!['orders-demo.html','orders-demo.css','orders-model.js','orders-demo.js','index.html','data/catalog_v1.json','data/synonyms.json'].includes(file))return r.abort();
+   if(u.hostname!=='localhost'||!['orders-demo.html','orders-demo.css','orders-model.js','orders-demo.js','signs.js','index.html','data/catalog_v1.json','data/synonyms.json'].includes(file))return r.abort();
    return r.fulfill({path:path.join(base,file)});
   });
   await p.goto('http://localhost/index.html?view=auto');
@@ -56,6 +56,56 @@ async function test(){
   await quote(66);
   await p.getByRole('spinbutton',{name:'Переплётов, шт.'}).fill('3');
   await quote(198);
+  // Sign estimate and separate production order, using only synthetic values.
+  await input.fill('Световой короб 1000х500 мм глубина 100 мм с монтажом');
+  await p.getByRole('button',{name:'Открыть смету и ТЗ'}).click();
+  assert.equal(await p.inputValue('#sg-width'),'1000');
+  assert.equal(await p.inputValue('#sg-height'),'500');
+  assert.equal(await p.inputValue('#sg-depth'),'100');
+  assert.equal(await p.inputValue('#sg-pct'),'20');
+  assert.equal(await p.locator('#sg-transfer').isEnabled(),false);
+  assert.match((await p.innerText('#sg-guide')).replace(/\s/g,''),/10950/);
+  await p.click('#sg-import summary');
+  await p.fill('#sg-paste','Акрил молочный 3 мм\tм²\t2 000,00\nМодуль ELF SOL+ 2SMD\tшт.\t40\nБП ELF герметичный 250 Вт\tшт.\t2000\nКлей Оконг\tшт.\t300\nКрепёж\tкомпл.\t500');
+  await p.click('#sg-load');
+  assert.match(await p.innerText('#sg-loaded'),/5/);
+  await p.fill('#sg-led','12');
+  await p.fill('#sg-psu','1');
+  await p.selectOption('#sg-transport','hours');
+  await p.fill('#sg-hours','2');
+  await p.click('#sg-order summary');
+  await p.selectOption('#sg-workshop','Ангарск');
+  for(const [k,v] of Object.entries({client:'Тестовый объект',number:'271I',manager:'Менеджер',due:'2027-12-31',place:'Цех',assembly:'Крепить по макету',paint:'Белый',power:'Вывод слева по схеме',install:'По адресу',packing:'Плёнка и фото',mockup:'https://example.org/mockup'}))await p.fill('#sg-'+k,v);
+  for(const id of [16,19,22]){
+    await p.selectOption('#sg-pick',String(id));
+    await p.click('#sg-add');
+  }
+  await p.check('#sg-approve');
+  assert.equal(await p.innerText('#sg-job'),'Наряд Excel');
+  await p.click('#saveEstimate');
+  const amount=await p.innerText('#sg-total');
+  await p.click('#sg-new');
+  await p.selectOption('#sg-history','0');
+  assert.equal(await p.innerText('#sg-total'),amount);
+  assert.equal(await p.inputValue('#sg-number'),'271I');
+  for(const id of ['xls','job']){
+    const event=p.waitForEvent('download');
+    await p.click('#sg-'+id);
+    const dl=await event;
+    assert.match(dl.suggestedFilename(),/271I.xlsx/);
+    if(process.env.SIGN_TEST_DIR)await dl.saveAs(path.join(process.env.SIGN_TEST_DIR,id+'.xlsx'));
+  }
+  await p.click('#sg-transfer');
+  assert.equal((await p.innerText('#autoFinal')).replace(/\D/g,''),amount.replace(/\D/g,''));
+  assert.match(await p.innerText('#autoRows'),/Фрезеровка/);
+  await p.getByRole('button',{name:'Смета и ТЗ',exact:true}).click();
+  await p.selectOption('#sg-mount','manual');
+  await p.fill('#sg-manual','1000');
+  await p.check('#sg-approve');
+  await p.click('#sg-transfer');
+  assert.equal((await p.innerText('#autoFinal')).replace(/\D/g,''),'23149');
+  assert.equal(await p.locator('#autoRows tr').count(),1);
+  assert.deepEqual(errors,[]);
   await p.goto('http://localhost/orders-demo.html#manager/0');
   await p.click('#newOrder');
   await p.fill('[name=client]','Кофейня «Зерно»');
@@ -67,6 +117,9 @@ async function test(){
   assert.deepEqual(errors,[]);
   await spec.waitFor();
   await transfer.waitFor();
+  assert.equal(await transfer.isEnabled(),false);
+  await spec.fill('Световой короб 1000х500 мм');
+  await f.getByText(/Смета и наряд для цеха оформляются отдельно/).waitFor();
   assert.equal(await transfer.isEnabled(),false);
   for(const text of ['Баннер 3х1 м, 440 г, люверсы через 50 см','Стенд 90х60 см, ПВХ 3 мм, 2 кармана А4, 1 карман А5, 1 шт','Наклейки 50х90 мм 500 шт, на бумаге цифра']){
    await spec.fill(text);
@@ -94,7 +147,7 @@ async function test(){
   await p.click('#archive');
   await job.waitFor();
   assert.deepEqual(errors,[]);
-  console.log('OK: 3 positions, 4579 RUB, workshop and worker archive');
+  console.log('OK: Excel, saved estimate, manual installation, 3 positions, sign orders separate, workshop and archive');
  } finally {await browser.close()}
 }
 test().catch(e=>{console.error(e);process.exitCode=1});
