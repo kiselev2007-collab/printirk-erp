@@ -89,6 +89,37 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 #autoView .post{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
 @media(max-width:760px){#autoView .head small{display:none}#autoView .two{grid-template-columns:minmax(0,1fr)}.finish-line label:first-child{flex-basis:100%}.finish-line output{text-align:left}.content #autoView .panel{padding:11px}}
 
+
+#signView .panel{margin:0 0 14px;min-width:0}
+#signView h2{margin:0 0 6px}
+#signView .sg-bar{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:10px 0}
+#signView .sg-bar h2,#sg-total{margin:0 auto 0 0}
+#signView input:not([type=checkbox]),#signView select,#signView textarea{font:inherit;border:1px solid #dbe0e7;padding:9px;border-radius:8px;max-width:100%;min-width:0;background:#fff;color:#19253b}
+#signView :is(input,select,textarea):focus{outline:2px solid #b82361;outline-offset:1px}
+#signView input[type=number]{max-width:100%}
+#signView #sg-coeff{width:86px}
+#signView .sg-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(156px,1fr));gap:10px;font-size:13px}
+#signView .sg-fields label{display:grid;align-content:start;gap:5px;color:#43516b;min-width:0}
+#sg-notes,#sg-header{grid-template-columns:repeat(auto-fit,minmax(245px,1fr))!important}
+#sg-lines{font-size:13px}
+.sg-row{display:grid;align-items:center;grid-template-columns:minmax(135px,1.6fr) 74px 70px 94px 67px minmax(111px,1fr) 94px 32px;gap:6px;padding:6px 0;border-bottom:1px solid #e6ecf1}
+.sg-row input,.sg-row select{width:100%}
+.sg-detail{grid-column:1/-1;display:flex;gap:8px}.sg-detail select{max-width:148px!important;font-size:12px!important;padding:4px!important}
+.sg-row input[aria-label="Характеристики"]{color:#4c596a!important;background:#f7f9fb!important;padding:5px 9px!important}
+.sg-row input.missing{background:#fff2d6!important}
+.sg-row button{padding:5px}.sg-row b{text-align:right}
+#signView details{margin:12px 0 0}#signView summary{color:#a91b53;cursor:pointer;font-weight:650;padding:6px 0 10px}
+#signView textarea{min-height:74px;width:100%;resize:vertical}
+#sg-guide,#sg-warning,#sg-loaded,#sg-msg{font-size:13px;line-height:1.5;color:#85511b;margin-top:6px}
+#sg-sums{display:flex;flex-wrap:wrap;gap:12px 22px;padding:14px;background:#f3f7fb;border-radius:10px;font-size:13px;margin-top:10px}
+#sg-sums b{display:block;margin-top:4px}#sg-total{font-size:20px;color:#11694e}
+#sg-preview{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:14px}
+#signView .sg-footer{position:sticky;bottom:0;z-index:2;border-top:2px solid #dce5ea;padding:12px 16px}
+#signView .btn.primary{background:#b92562;color:white}#signView .btn:disabled{opacity:.5;cursor:default}
+#sg-print{display:none}
+@media(max-width:1160px){.sg-row{grid-template-columns:2fr 1fr 1fr 1fr}.sg-row.sg-cols{display:none}.sg-row input,.sg-row select{font-size:12px!important}#signView .sg-footer{position:static}}
+@media print{body.print-sign .app,body.print-sign #errorView{display:none!important}body.print-sign #sg-print{display:block}#sg-print table{table-layout:auto;width:100%}#sg-print td{font-size:10px;padding:5px;color:black;white-space:pre-wrap;overflow-wrap:anywhere}#sg-print tr{break-inside:avoid}#sg-print .style1,#sg-print .style3,#sg-print .style2{font-weight:bold;border-bottom:2px solid #555}}
+
 </style>
 </head>
 <body>
@@ -156,39 +187,30 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 </section>
 
 <section class="view" id="signView">
-<div class="head"><div><h1>Расчёт вывесок</h1><p>Исходные параметры зависят от типа конструкции.</p></div><span class="badge">Коэффициент по умолчанию 2,5</span></div>
-<div class="steps no-print"><span class="step active">1 Тип</span><span class="step">2 Геометрия</span><span class="step">3 Материалы</span><span class="step">4 Свет</span><span class="step">5 Работы</span><span class="step">6 Смета</span></div>
-<div class="two">
-<div>
+<div class="head"><div><h1>Вывески</h1><p>Смета и заказ-наряд на производство</p></div><button class="btn" onclick="goAuto()">← К расчёту</button></div>
+<div class="sg-bar"><button class="btn" id="sg-new">+ Новая</button><select id="sg-history" aria-label="Сохранённые сметы"></select><button class="btn" id="saveEstimate">Сохранить смету</button><span id="sg-msg" role="status"></span></div>
 <div class="panel">
-<h2>Параметры конструкции</h2>
-<div class="formgrid">
-<div class="field"><label>Тип вывески</label><select id="signType"><option>Буквы на раме</option><option>Буквы на подложке</option><option>Буквы — контражур</option><option>Световой объёмный короб</option><option>Короб «Напрорез»</option></select></div>
-<div class="sectionline">Поля ниже меняются автоматически в зависимости от типа</div>
+<div id="sg-main" class="sg-fields"></div><div id="sg-guide"></div><p class="note">Проверьте состав по макету. Для замены материала используйте «Заменить…». Указанный вручную расход сохраняется при изменении размеров.</p>
+<details id="sg-order"><summary>Заказ, цех изготовления и отгрузка</summary><div class="sg-fields" id="sg-header"></div></details>
 </div>
-<div class="formgrid" id="signFields" style="margin-top:10px"></div>
-</div>
-<div class="panel" style="margin-top:16px">
-<h2>Материалы и работы</h2>
-<table><thead><tr><th>Статья</th><th>Материал / работа</th><th class="right">Кол-во</th><th class="right">Себестоимость</th></tr></thead><tbody id="signMaterials"></tbody></table>
-<div class="warning no-print">В прототипе цены демонстрационные. В рабочей версии расход будет считаться по формулам вашей таблицы «Расчёт вывесок», а цены — из единой базы.</div>
-</div>
-<div class="panel" style="margin-top:16px"><h2>Описание / ТЗ</h2><div class="field"><textarea id="signDesc"></textarea></div><p class="note no-print">Описание создаётся из расчёта и остаётся редактируемым менеджером.</p></div>
-</div>
-<div>
 <div class="panel">
-<h2>Смета</h2>
-<div class="summaryline"><span>Себестоимость</span><strong id="signCost">0 ₽</strong></div>
-<div class="field" style="margin-top:12px"><label>Коэффициент</label><input id="signCoeff" type="number" step=".1" value="2.5"></div>
-<div class="summaryline"><span>Изготовление</span><strong id="signProduction">0 ₽</strong></div>
-<div class="field" style="margin-top:12px"><label>Монтаж</label><select id="mountMode"><option value="20">20% от вывески</option><option value="manual">Вручную</option><option value="0">Без монтажа</option></select></div>
-<div class="field" id="mountManualWrap" style="display:none;margin-top:10px"><label>Монтаж вручную, ₽</label><input id="mountManual" type="number" value="30000"></div>
-<div class="summaryline"><span>Монтаж</span><strong id="signMount">0 ₽</strong></div>
-<div class="total"><span>Итого клиенту</span><strong id="signFinal">0 ₽</strong></div>
-<div class="actions no-print"><button class="btn primary" id="saveEstimate">Сохранить смету</button><button class="btn" id="printEstimate">Скачать PDF</button></div>
-<div class="saved" id="savedMsg">Смета сохранена в прототипе.</div>
+<div class="sg-bar"><h2>Материалы и работы</h2><label>Коэффициент материалов <input id="sg-coeff" type="number" min="0.01" step="0.1" list="sg-mults"></label><datalist id="sg-mults"><option>2.5</option><option>2.2</option><option>2</option></datalist></div>
+<details id="sg-import"><summary>Загрузить цены из прайса</summary>
+<p>В <a href="https://docs.google.com/spreadsheets/d/1eH9XpecSVk6CPuVfohbncgvx39JIzUHOdoXVAyGubhg/edit#gid=154002617" target="_blank" rel="noopener noreferrer">прайсе «Вывески — смета»</a> скопируйте A2:C47 и вставьте сюда. Проверьте жёлтые ставки у поставщика. Цены сохраняются в этом браузере. Сохранённые версии смет сохраняют свои ставки.</p>
+<textarea id="sg-paste" aria-label="Цены из прайса" placeholder="Позиция, единица и цена из таблицы"></textarea><button class="btn" id="sg-load">Применить к смете</button><span id="sg-loaded" role="status"></span></details>
+<p class="note">Расход на одно изделие. Сумма за весь заказ. Коэффициент 1 у готовых тарифов. Пустой коэффициент использует общий. Можно изменить любую строку.</p>
+<div id="sg-lines"></div>
+<div class="sg-bar"><select id="sg-pick" aria-label="Добавить из справочника"></select><button class="btn" id="sg-add">+ Строка</button></div>
+<div id="sg-mount-fields" class="sg-fields"></div><div id="sg-sums"></div>
 </div>
+<div class="panel">
+<h2>Задание на производство</h2><div class="sg-fields" id="sg-notes"></div>
+<details><summary>Предпросмотр наряда</summary><div id="sg-preview"></div></details>
 </div>
+<div class="panel sg-footer">
+<label class="check"><input type="checkbox" id="sg-approve"> Проверил материалы, расход, цены и состав работ по макету</label>
+<div id="sg-warning" role="status"></div>
+<div class="sg-bar"><strong id="sg-total"></strong><button id="sg-xls" class="btn">Смета Excel</button><button id="printEstimate" class="btn">Печать / PDF</button><button class="btn" id="sg-job">Наряд Excel</button><button class="btn primary" id="sg-transfer">В расчёт</button></div>
 </div>
 </section>
 
@@ -231,7 +253,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 </div>
 
 <script>
-const CALC_VERSION='print-2026-12-17.53';
+const CALC_VERSION='signs-2026-12-17.54';
 const ordersDemoToken=new URLSearchParams(location.search||'').get('ordersDemo');
 const embeddedOrderDemo=Boolean(ordersDemoToken&&typeof window!=='undefined'&&window.parent!==window
   &&document.referrer&&new URL(document.referrer).origin===location.origin);
@@ -602,6 +624,7 @@ function splitSizeList(line){
 }
 function splitPositions(raw,assignments=false){
   let s=String(raw||'').replace(/\r/g,'\n');
+  s=s.replace(/(?:вывес|букв|короб|лайтбокс|крест)[^\n;]*/gi,p=>p.replace(/\s+\+\s+(?=монтаж|доставка|транспорт|подсвет|установк)/gi,', '));
   s=s.replace(/(?:дор[ -]?х[еэ]нгер|door[ -]?hanger|крюч[а-я]+ на двер|подложк[а-я]* (?:на|для|под) поднос|плейс[ -]?м[аеэ]т)[^\n;]*/gi,p=>p.replace(/([014])\s*\+\s*([014])(?=\s|$|[,.)])/g,'$1+$2').replace(/\s+\+\s+(?=ламин|уф|лазер)/gi,', '));
   s=s.replace(/(дизайн|макет|верстка|вёрстка)[^\n;]*/gi,part=>part.replace(/\s+\+\s+(?=текст|лого|фото|картин|в[её]рстк|[04](?:\s|$))/gi,', '));
   s=s.replace(/(?:плотт?ер|оракал|ora[ck]al|на\s+(?:авто|машин))[^\n;]*/gi,p=>p.replace(/\s+\+\s+(?=нарезк|резк|выборк|монтаж|демонтаж)/gi,', '));
@@ -1665,11 +1688,52 @@ function printSuggestions(t){
  return x.variant?[]:Object.keys(printFormats[x.type]||{});
 }
 
+const signKinds={box:'Световой короб',frame:'Буквы на раме',base:'Буквы на подложке',halo:'Буквы с контражуром',slot:'Короб «Напрорез»',plain:'Несветовые буквы',dark:'Несветовой короб',double:'Двусторонний короб',cross:'Аптечный крест',frieze:'Фриз',neon:'Неоновая вывеска',other:'Вывеска по макету'};
+function parseSign(source,t){
+ if(!/вывес|лайт[ -]?бокс|(?:не\s*)?светов[а-я]*\s+об[ъь]?емн[а-я]*\s+букв|светов[а-я]*\s+(?:объемн[а-я]*\s+)?короб|короб[а-я]*\s+(?:«|")?(?:светов|на\s*прорез)|аптечн[а-я]*\s+крест|контражур|фриз(?:а|ы|ов)?(?:\s|$)|объемн[а-я]*\s+фигур|букв[а-я]*\s+на\s+(?:рам|подлож)|(?:объемн|светов|не\s?светов)[а-я]*\s+букв|дву[х]?сторонн[а-я]*\s+короб/.test(t)||/^(?:де)?монтаж\s+(?:стар|готов|вывес)|визитк|наклейк[аи]\s+на\s+вывес/.test(t))return;
+ const dark=/не\s*светов|без подсвет|без засвет/.test(t),double=/двух?сторон|2\s*сторон|дв[аеух]+\s+сторон/.test(t);
+ const kind=/аптечн/.test(t)?'cross':/на\s*прорез/.test(t)?'slot':/неон/.test(t)?'neon':/контражур/.test(t)?'halo':
+ /короб|лайт[ -]?бокс/.test(t)?(double?'double':dark?'dark':'box'):/букв|объемн[а-я]*\s+фигур|на рам|на подлож/.test(t)?(dark?'plain':/подлож|композит/.test(t)?'base':'frame'):/фриз/.test(t)?'frieze':'other';
+ const size=parseSize(t.replace(/(?:труб|профил)[а-я]*\s*\d+\s*[xх×*]\s*\d+\s*мм/g,'')),letters=['frame','base','halo','plain'].includes(kind);
+ const qty=Number(t.match(/(?:^|[\s,])(\d+)\s*(?:шт|букв|фигур|компл|короб|вывес)/)?.[1]??1);
+ const h=t.match(/(?:высот[а-я]*\s*|букв[а-я]*\s+|фигур[а-я]*\s+)(\d+(?:[.,]\d+)?)\s*(мм|см)(?!\s*[xх×*])/);
+ const depth=t.match(/(?:глубин[а-я]*|борт[а-я]*|торц[а-я]*)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*(см|мм)?/)||t.match(/\d+\s*[хx×*]\s*\d+\s*[хx×*]\s*(\d+)\s*(см|мм)?/);
+ return {type:'signJob',source,kind,qty:letters?1:qty,count:letters?qty:1,width:Math.round(size?.wmm||0),height:Math.round(size?.hmm||0),letterH:h?n(h[1])*(h[2]==='см'?10:1):0,
+ depth:depth?n(depth[1])*(depth[2]==='см'?10:1):0,sides:double?2:/односторон|1\s*сторон/.test(t)?1:0,mount:/монтаж/.test(t)&&!/без монтаж/.test(t)?'percent':/без монтаж/.test(t)?'none':'',
+ font:/пропис/.test(t)?1:/засеч/.test(t)?2:0,variant:kind==='double'?5:/эконом/.test(t)?0:/баннер/.test(t)?2:/сложн/.test(t)?4:/подклейк/.test(t)?3:1};
+}
+function signGuide(x){
+ const s=catalogData?.sections;if(!s)return '';
+ const area=x.width*x.height/1e6;
+ if(x.kind==='cross'&&area&&x.width!==x.height)return 'Нестандартный крест · уточните габариты по макету';
+ if(x.kind==='cross'&&area){
+   const c=s.pharmacy_crosses,st=c.standard_sizes.find(r=>r.name===x.width+'×'+x.height+' мм');
+   const quote=i=>money(x.qty*(st?st[i?'two_side':'one_side']:area*c.per_m2[i].price));
+   return (st?'Стандарт 1.4':'Пиксельный по площади 1.4')+' · '+(x.sides?quote(x.sides-1):'1 сторона '+quote(0)+' · 2 стороны '+quote(1));
+ }
+ if(['box','double'].includes(x.kind)&&area){
+   const p=s.lightboxes.products[x.variant];
+   return 'Ориентир 1.2 · '+p.name+' · '+(p.price_from?'от ':'≈ ')+money((p.price_from||p.price_approx)*area*x.qty);
+ }
+ if(['frame','base','halo','plain'].includes(x.kind)&&x.letterH){
+   const k=x.kind==='plain'?'nonlit_letters':x.kind==='halo'?'halo_letters':'lit_letters',r=s.volume_letters_quick[k][x.font],cm=Math.max(x.letterH,x.letterW||0)/10;
+   const band=Object.entries(r.prices_per_cm_height).find(([range])=>{const [a,b]=range.replace('+','').split('-').map(Number);return cm>=a&&(!b||cm<=b)});
+   if(band)return 'Ориентир 1.3 · '+r.font+' · '+money(Math.max(x.count===1?(x.kind==='plain'?2000:3000):0,cm*band[1]*x.count)*x.qty)+' за буквы без основания';
+ }
+ return 'По макету · заполните смету';
+}
+function signPreview(i,x,source){
+ if(embeddedOrderDemo)return '<div class="detected-card"><b>'+signKinds[x.kind]+'</b><p>Смета и наряд для цеха оформляются отдельно в разделе «Вывески».</p></div>';
+ return '<div class="detected-card"><div class="detected-head"><div><b>'+signKinds[x.kind]+'</b><small style="display:block">'+source+'</small></div><button class="btn primary" onclick="openSign('+i+')">Открыть смету и ТЗ</button></div><p class="note">'+signGuide(x)+'</p></div>';
+}
+
 function parseLine(line){
  line=String(line);
  const t=norm(normalizeQuickSpecLine(line)).replace(/стикер[а-я]*/g,'наклейки').replace(/ризограф[а-я]*|тиражк[а-я]*/g,'тиражирование')
   .replace(/фла[йе]ер[а-я]*|флаер[а-я]*/g,'флаер').replace(/инфостенд/g,'стенд');
  if(designIntent(t))return parseDesign(line,t);
+ const signJob=parseSign(line,t);
+ if(signJob)return signJob;
  if(/тиснен/.test(t))return {type:'manual',source:line,invalidReason:'Тиснение пока исключено из автоматического расчёта.'};
  const service=parsePrintService(line,t);
  if(service)return service;
@@ -2550,6 +2614,7 @@ async function recognize(){
 }
 
 const quickSpecTemplates={
+ signJob:{title:'Вывеска'},
  ...Object.fromEntries(Object.entries(printTitles).map(([k,title])=>[k,{title}])),
  plot:{title:'Плоттерная резка'},sticker:{title:'Наклейки'},
  design:{title:'Дизайн'},notepads:{title:'Блокнот'},folders:{title:'Папка А4'},discount_cards:{title:'Дисконтная карта'},
@@ -2618,12 +2683,13 @@ function quickCompletionChoices(scope,context){
  const options=(kind,values)=>values.map(value=>({kind,value}));
  if(!context.kind){
    const start=norm(scope.line);
-   return options('product',[...new Set([...Object.values(quickSpecTemplates).map(spec=>spec.title),'Макет','Вёрстка','Редизайн','Листовка','Флаер','Плакат','Стикеры','Наклейка','Этикетки','Шильдик','Ризограф'])]
+   return options('product',[...new Set([...Object.values(quickSpecTemplates).map(spec=>spec.title),'Макет','Вёрстка','Редизайн','Листовка','Флаер','Плакат','Стикеры','Наклейка','Этикетки','Шильдик','Ризограф','Световой короб','Объёмные буквы','Аптечный крест','Лайтбокс','Контражур','Фриз'])]
      .filter(title=>norm(title).startsWith(start)));
  }
  const {kind,material,printing}=context;
  const template=quickSpecTemplates[kind];
  if(Object.hasOwn(printTitles,kind))return options('material',printSuggestions(scope.text));
+ if(kind==='signJob')return options('material',/^(вывеска|вывески)$/i.test(scope.line.trim())?['буквы на раме','буквы на подложке','контражур','световой короб','короб напрорез','аптечный крест']:[]);
  if(kind==='plot')return options('material',plotSuggestions(scope.text));
  if(kind==='sticker')return options('material',stickerSuggestions(scope.text));
  if(kind==='design')return options('service',designSuggestions(scope.text));
@@ -2922,6 +2988,7 @@ function renderDetected(){
   const sourceHtml=String(x.source||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
   if(x.type==='vehicleWork')return serviceCard(i,'Работы на авто без печати',sourceHtml,vehicleWorkCard(i,x));
   if(Object.hasOwn(printTitles,x.type))return serviceCard(i,printTitles[x.type],sourceHtml,printControls(i,x));
+  if(x.type==='signJob')return signPreview(i,x,sourceHtml);
   if(x.type==='plot')return serviceCard(i,'Плоттерная резка без печати',sourceHtml,plotControls(i,x));
   if(x.type==='sticker')return serviceCard(i,x.auto?'Наклейки на авто':/этикет/i.test(x.source)?'Этикетки':'Наклейки',sourceHtml,stickerControls(i,x));
   if(x.type==='thermal')return serviceCard(i,'Этикетки · термотрансфер 29×19 мм · 1+0',sourceHtml,'<div class="edit-grid">'+opInput('Тираж, шт.',x.qty,'detected['+i+'].qty=+this.value;updateQuote('+i+')',1000)+'</div>');
@@ -3892,6 +3959,7 @@ function summarySize(x){
 function autoSummaryLabel(item){
  let x=null;try{x=JSON.parse(item.parsed||'null')}catch(e){}
  if(!x)return item.source||item.name||'Позиция';
+ if(x.type==='signJob')return item.name;
  if(Object.hasOwn(printTitles,x.type))return item.name;
  if(x.type==='sticker')return stickerSummary(item,x);
  if(['thermal','plot','vehicleWork'].includes(x.type))return item.name;
@@ -3999,7 +4067,7 @@ function autoSummaryLabel(item){
 function quoteHtml(v){return String(v).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c])}
 function renderAuto(){
  if(calculatingGroup)return;
- document.getElementById('autoRows').innerHTML=autoItems.length?autoItems.map((x,i)=>'<tr><td><b>'+quoteHtml(x.name)+'</b><br><button class="flagbtn" onclick="openError('+i+')">⚑ Ошибка</button></td><td>'+x.details.map(quoteHtml).join('<br>')+'</td><td class="right">'+(x.costKnown===false?'—':money(x.cost))+'</td><td class="right">'+money(x.price)+'</td><td><button class="btn danger" onclick="removeAuto('+i+')">×</button></td></tr>').join(''):'<tr><td colspan="5" class="note">Пока нет позиций. Введите заказ обычным текстом выше.</td></tr>';
+ document.getElementById('autoRows').innerHTML=autoItems.length?autoItems.map((x,i)=>'<tr><td><b>'+quoteHtml(x.name)+'</b><br>'+(x.signEstimate?'<button class="btn" onclick="reopenSign('+i+')">Смета и ТЗ</button>':'')+'<button class="flagbtn" onclick="openError('+i+')">⚑ Ошибка</button></td><td>'+x.details.map(quoteHtml).join('<br>')+'</td><td class="right">'+(x.costKnown===false?'—':money(x.cost))+'</td><td class="right">'+money(x.price)+'</td><td><button class="btn danger" onclick="removeAuto('+i+')">×</button></td></tr>').join(''):'<tr><td colspan="5" class="note">Пока нет позиций. Введите заказ обычным текстом выше.</td></tr>';
  const summary=document.getElementById('autoSummaryItems');
  if(summary){
    summary.innerHTML=autoItems.length?autoItems.map(x=>'<div class="summary-item"><span class="summary-item-name">'+quoteHtml(autoSummaryLabel(x))+'</span><span class="summary-item-price">— '+money(x.price)+'</span></div>').join(''):'<div class="summary-items-empty">Позиции появятся после добавления в расчёт.</div>';
@@ -4111,6 +4179,7 @@ document.getElementById('exportErrors').onclick=()=>{const rows=readErrors(),hea
 renderErrors();
 renderAuto();
 if(!embeddedOrderDemo&&new URLSearchParams(location.search||'').get('view')==='auto')goAuto();
+if(!embeddedOrderDemo&&new URLSearchParams(location.search||'').get('view')==='sign')document.querySelector('[data-view="signView"]').click();
 if(embeddedOrderDemo){
  document.body.classList.add('order-demo-embed');
  document.getElementById('exportOrderPositions').hidden=false;
@@ -4127,45 +4196,7 @@ if(embeddedOrderDemo){
  goAuto();
 }
 
-const signConfigs={
-'Буквы на раме':[
-['frameP','Периметр рамы, м.п.',5],['letterP','Периметр букв, м.п.',17],['letterA','Площадь букв, м²',0.9],['letterD','Глубина букв, м',0.1],['led','Диоды, шт.',115],['psu','Блоки питания, шт.',1],['photo','Фотореле','Да']
-],
-'Буквы на подложке':[
-['frameP','Периметр рамы, м.п.',5],['letterP','Периметр букв, м.п.',17],['letterA','Площадь букв, м²',0.9],['letterD','Глубина букв, м',0.1],['backP','Периметр подложки, м.п.',5.3],['backA','Площадь подложки, м²',1],['backD','Глубина подложки, м',0.1],['led','Диоды, шт.',115],['psu','Блоки питания, шт.',1],['photo','Фотореле','Да']
-],
-'Буквы — контражур':[
-['frameP','Периметр рамы, м.п.',17],['letterP','Периметр букв, м.п.',33],['letterA','Площадь букв, м²',13.5],['letterD','Глубина букв, м',0.1],['backP','Периметр подложки, м.п.',24],['backA','Площадь подложки, м²',10.6],['backD','Глубина подложки, м',0],['led','Диоды, шт.',205],['psu','Блоки питания, шт.',2],['photo','Фотореле','Нет']
-],
-'Световой объёмный короб':[
-['frameP','Периметр рамы/кронштейна, м.п.',0],['boxW','Ширина короба, м',2],['boxH','Высота короба, м',0.6],['boxD','Глубина короба, м',0.1],['led','Диоды, шт.',16],['psu','Блоки питания, шт.',1],['photo','Фотореле','Нет']
-],
-'Короб «Напрорез»':[
-['frameP','Периметр рамы, м.п.',7],['letterP','Периметр световых элементов, м.п.',8],['letterA','Площадь световых элементов, м²',0.32],['backP','Периметр подложки, м.п.',8],['backA','Площадь подложки, м²',1.75],['backD','Глубина подложки, м',0.08],['led','Диоды, шт.',0],['psu','Блоки питания, шт.',0],['photo','Фотореле','Нет']
-]};
-let signVals={};
-function renderSignFields(){
- const type=document.getElementById('signType').value,fields=signConfigs[type];signVals={};
- document.getElementById('signFields').innerHTML=fields.map(f=>{signVals[f[0]]=f[2];if(f[0]==='photo')return '<div class="field"><label>'+f[1]+'</label><select data-sf="'+f[0]+'"><option '+(f[2]==='Да'?'selected':'')+'>Да</option><option '+(f[2]==='Нет'?'selected':'')+'>Нет</option></select></div>';return '<div class="field"><label>'+f[1]+'</label><input data-sf="'+f[0]+'" type="number" step=".01" value="'+f[2]+'"></div>'}).join('');
- document.querySelectorAll('[data-sf]').forEach(el=>el.oninput=()=>{signVals[el.dataset.sf]=el.tagName==='SELECT'?el.value:n(el.value);signCalc()});document.getElementById('signDesc').dataset.edited='';signCalc()
-}
-function signCalc(){
- const type=document.getElementById('signType').value,v=signVals,rows=[];let desc='';
- const add=(a,b,q,c)=>rows.push([a,b,q,c]);
- if(type==='Световой объёмный короб'){
-  const face=n(v.boxW)*n(v.boxH),side=(n(v.boxW)+n(v.boxH))*2*n(v.boxD),per=(n(v.boxW)+n(v.boxH))*2;
-  add('Рама','Тюбинг + покраска',n(v.frameP).toFixed(1)+' м.п.',n(v.frameP)*420);add('Лицо короба','Акрил молочный',face.toFixed(2)+' м²',face*1450);add('Торцы','ПВХ',side.toFixed(2)+' м²',side*900);add('Задник','ПВХ',face.toFixed(2)+' м²',face*1100);add('Фрезеровка','Лицо/задник',per.toFixed(1)+' м.п.',per*110);desc='Световой объёмный короб '+v.boxW+' × '+v.boxH+' м, глубина '+v.boxD+' м. ';
- } else {
-  const lp=n(v.letterP),la=n(v.letterA),ld=n(v.letterD);add('Рама','Тюбинг + покраска',n(v.frameP).toFixed(1)+' м.п.',n(v.frameP)*420);add('Лицо букв','Акрил / ПВХ',la.toFixed(2)+' м²',la*1450);add('Борт букв','ПВХ', (lp*ld).toFixed(2)+' м²',lp*ld*900);add('Задник букв','ПВХ',la.toFixed(2)+' м²',la*1000);add('Фрезеровка лица','По периметру букв',lp.toFixed(1)+' м.п.',lp*110);add('Фрезеровка задника','По периметру букв',lp.toFixed(1)+' м.п.',lp*80);
-  desc=type+'. Периметр букв '+lp+' м.п., площадь букв '+la+' м²'+(ld?', глубина '+ld+' м':'')+'. ';
-  if('backA' in v){const ba=n(v.backA),bp=n(v.backP),bd=n(v.backD);add('Подложка','Композит / ПВХ',ba.toFixed(2)+' м²',ba*1250);add('Оклейка подложки','Плёнка', (ba+bp*bd).toFixed(2)+' м²',(ba+bp*bd)*650);add('Фрезеровка подложки','По периметру',bp.toFixed(1)+' м.п.',bp*120);desc+='Подложка: периметр '+bp+' м.п., площадь '+ba+' м²'+(bd?', глубина '+bd+' м':'')+'. '}
- }
- add('Светодиоды','LED-модули',n(v.led)+' шт.',n(v.led)*42);add('Блоки питания','БП',n(v.psu)+' шт.',n(v.psu)*1800);if(v.photo==='Да')add('Фотореле','Комплект','1',500);add('Фурнитура / клей','Комплект','1',1800);
- const cost=rows.reduce((s,r)=>s+r[3],0);document.getElementById('signMaterials').innerHTML=rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td class="right">'+r[2]+'</td><td class="right">'+money(r[3])+'</td></tr>').join('');
- const coeff=n(document.getElementById('signCoeff').value),production=cost*coeff,mode=document.getElementById('mountMode').value;let mount=mode==='manual'?n(document.getElementById('mountManual').value):production*n(mode)/100;document.getElementById('mountManualWrap').style.display=mode==='manual'?'block':'none';document.getElementById('signCost').textContent=money(cost);document.getElementById('signProduction').textContent=money(production);document.getElementById('signMount').textContent=money(mount);document.getElementById('signFinal').textContent=money(production+mount);
- const ta=document.getElementById('signDesc');if(!ta.dataset.edited)ta.value=desc+'Светодиодные модули '+n(v.led)+' шт., блоки питания '+n(v.psu)+' шт.'+(v.photo==='Да'?' Фотореле предусмотрено.':'')+' Материалы и цвет уточнить по утверждённому макету.'
-}
-document.getElementById('signType').onchange=renderSignFields;['signCoeff','mountMode','mountManual'].forEach(id=>document.getElementById(id).oninput=signCalc);document.getElementById('signDesc').oninput=e=>e.target.dataset.edited='1';document.getElementById('saveEstimate').onclick=()=>{localStorage.setItem('printirk-demo-estimate',JSON.stringify({type:document.getElementById('signType').value,values:signVals,description:document.getElementById('signDesc').value,coeff:document.getElementById('signCoeff').value,total:document.getElementById('signFinal').textContent,date:new Date().toISOString()}));document.getElementById('savedMsg').classList.add('show')};document.getElementById('printEstimate').onclick=()=>window.print();renderSignFields();
 </script>
+<script src="signs.js?v=54"></script>
 </body>
 </html>

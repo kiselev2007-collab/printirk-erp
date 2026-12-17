@@ -23,7 +23,7 @@ async function calculator(){
     fetch:async file=>({ok:true,json:async()=>JSON.parse(fs.readFileSync(path.join(root,file),'utf8'))})
   });
   // The sign estimator has independent DOM inputs. Run the actual automatic calculator.
-  vm.runInContext(script.slice(0,script.indexOf('const signConfigs=')),context);
+  vm.runInContext(script,context);
   await vm.runInContext('Promise.all([catalogReady,synonymReady])',context);
   const run=code=>vm.runInContext(code,context);
   return {run,alerts,elements,
@@ -941,4 +941,22 @@ test('Рабочий прайс без тиснения, бумажных дор
  assert.equal(c.run('liveQuote(detected[0]).price'),5103);
  await c.recognize('Сканирование А4 100 листов 2 стороны');
  assert.equal(c.run('liveQuote(detected[0]).price'),6600);
+});
+
+test('Вывески открывают смету и не добавляют ориентир как цену',async()=>{
+ const c=await calculator();
+ for(const [s,kind] of [['Световой короб 1000х500 мм','box'],['Двусторонний лайтбокс 2х1 м','double'],['Короб напрорез 1000х600','slot'],['Буквы на раме','frame'],['Световые буквы на подложке','base'],['Контражур','halo'],['Несветовые буквы на раме','plain'],['Аптечный крест 500х500 мм','cross'],['Неоновая вывеска','neon']]){
+   const [x]=await c.recognize(s);
+   assert.equal(x.kind,kind,s);
+   assert.match(c.elements.get('detected').innerHTML,/Открыть смету и ТЗ/);
+   assert.equal(c.addAll().length,0);
+ }
+});
+test('Справочная стоимость из 1.2–1.4 и размеры из свободного ТЗ',async()=>{
+ const c=await calculator();
+ for(const [s,expected] of [['Световой короб 1000х500 мм + монтаж','10950'],['Объёмные буквы 300 мм 5 шт','33300'],['Аптечный крест 500х500 мм двухсторонний','30332']]){
+  const [x,...rest]=await c.recognize(s);
+  assert.equal(rest.length,0);
+  assert.ok(c.run('signGuide(detected[0])').replace(/\s/g,'').includes(expected),s);
+ }
 });
