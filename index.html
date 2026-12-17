@@ -90,34 +90,37 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 @media(max-width:760px){#autoView .head small{display:none}#autoView .two{grid-template-columns:minmax(0,1fr)}.finish-line label:first-child{flex-basis:100%}.finish-line output{text-align:left}.content #autoView .panel{padding:11px}}
 
 
-#signView .panel{margin:0 0 14px;min-width:0}
-#signView h2{margin:0 0 6px}
-#signView .sg-bar{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:10px 0}
-#signView .sg-bar h2,#sg-total{margin:0 auto 0 0}
-#signView input:not([type=checkbox]),#signView select,#signView textarea{font:inherit;border:1px solid #dbe0e7;padding:9px;border-radius:8px;max-width:100%;min-width:0;background:#fff;color:#19253b}
+#signView{font-size:14px}
+#signView .panel{padding:16px;min-width:0;margin-bottom:12px}
+#signView .sg-bar{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+#signView :is(input:not([type=checkbox]),select,textarea){font:inherit;border:1px solid #dae0e7;padding:7px;border-radius:7px;max-width:100%;min-width:0;background:white;color:#19253b}
 #signView :is(input,select,textarea):focus{outline:2px solid #b82361;outline-offset:1px}
-#signView input[type=number]{max-width:100%}
-#signView #sg-coeff{width:86px}
-#signView .sg-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(156px,1fr));gap:10px;font-size:13px}
-#signView .sg-fields label{display:grid;align-content:start;gap:5px;color:#43516b;min-width:0}
-#sg-notes,#sg-header{grid-template-columns:repeat(auto-fit,minmax(245px,1fr))!important}
-#sg-lines{font-size:13px}
-.sg-row{display:grid;align-items:center;grid-template-columns:minmax(135px,1.6fr) 74px 70px 94px 67px minmax(111px,1fr) 94px 32px;gap:6px;padding:6px 0;border-bottom:1px solid #e6ecf1}
-.sg-row input,.sg-row select{width:100%}
-.sg-detail{grid-column:1/-1;display:flex;gap:8px}.sg-detail select{max-width:148px!important;font-size:12px!important;padding:4px!important}
-.sg-row input[aria-label="Характеристики"]{color:#4c596a!important;background:#f7f9fb!important;padding:5px 9px!important}
-.sg-row input.missing{background:#fff2d6!important}
-.sg-row button{padding:5px}.sg-row b{text-align:right}
-#signView details{margin:12px 0 0}#signView summary{color:#a91b53;cursor:pointer;font-weight:650;padding:6px 0 10px}
-#signView textarea{min-height:74px;width:100%;resize:vertical}
-#sg-guide,#sg-warning,#sg-loaded,#sg-msg{font-size:13px;line-height:1.5;color:#85511b;margin-top:6px}
-#sg-sums{display:flex;flex-wrap:wrap;gap:12px 22px;padding:14px;background:#f3f7fb;border-radius:10px;font-size:13px;margin-top:10px}
-#sg-sums b{display:block;margin-top:4px}#sg-total{font-size:20px;color:#11694e}
-#sg-preview{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:14px}
-#signView .sg-footer{position:sticky;bottom:0;z-index:2;border-top:2px solid #dce5ea;padding:12px 16px}
-#signView .btn.primary{background:#b92562;color:white}#signView .btn:disabled{opacity:.5;cursor:default}
-#sg-print{display:none}
-@media(max-width:1160px){.sg-row{grid-template-columns:2fr 1fr 1fr 1fr}.sg-row.sg-cols{display:none}.sg-row input,.sg-row select{font-size:12px!important}#signView .sg-footer{position:static}}
+#signView #sg-kind{font-size:18px;font-weight:700;margin-right:auto}
+#sg-history{width:175px}#sg-number{width:145px}
+#signView .sg-grid{display:grid;grid-template-columns:minmax(292px,31%) minmax(0,1fr);gap:14px;align-items:start}
+#signView .sg-field{display:grid;grid-template-columns:1fr 94px;gap:5px;align-items:center;margin:6px 0;color:#3e516a}
+#signView .sg-field input{background:#ebf8f1;border-color:#cce7db;text-align:right}
+#signView .sg-field input:invalid{border-color:#b92562}
+#signView .sg-row{display:grid;grid-template-columns:1.1fr 1.7fr 82px 94px;gap:8px;font-size:13px;align-items:center;padding:4px 0;border-bottom:1px solid #eef0f4}
+#signView .sg-row :is(output,span){text-align:right;font-variant-numeric:tabular-nums}
+#signView .sg-row select{padding:5px}
+#signView .sg-row small{color:#53647b;font-size:12px}
+#signView .sg-caption{color:#617189;font-size:12px;padding:0 0 8px}
+#signView .sg-money{display:flex;justify-content:space-between;align-items:center;padding:5px 0}
+#sg-total{font-size:22px;color:#12624a;font-weight:750}
+#signView .sg-final{background:#edf8f4;padding:10px 12px;border-radius:8px;margin:10px 0}
+#signView details{margin-top:10px}
+#signView summary{cursor:pointer;font-weight:650;color:#973055;padding:5px 0}
+#signView textarea{width:100%;resize:vertical;line-height:1.5}
+#signView .btn{font-size:13px;padding:9px 11px}
+#signView .btn:disabled{opacity:.48;cursor:default}
+#signView [hidden]{display:none}
+#signView .sg-info{font-size:13px;line-height:1.5;color:#715525;background:#fff6e5;border-radius:8px;padding:9px;margin:6px 0}
+#signView .sg-info:empty,#sg-status:empty{display:none}
+#sg-status{color:#136850;margin:8px 0}
+#signView .sg-rate{border:0;border-bottom:1px dotted;color:#94335d;background:none;font:inherit;cursor:pointer;padding:0}
+@media(max-width:1140px){#signView .sg-grid{grid-template-columns:1fr}#sg-fields{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}}
+@media(max-width:620px){#sg-fields{display:block}#signView .sg-row{grid-template-columns:1fr 1.35fr}#signView .sg-caption{display:none}#signView .sg-row output{text-align:left}}
 @media print{body.print-sign .app,body.print-sign #errorView{display:none!important}body.print-sign #sg-print{display:block}#sg-print table{table-layout:auto;width:100%}#sg-print td{font-size:10px;padding:5px;color:black;white-space:pre-wrap;overflow-wrap:anywhere}#sg-print tr{break-inside:avoid}#sg-print .style1,#sg-print .style3,#sg-print .style2{font-weight:bold;border-bottom:2px solid #555}}
 
 </style>
@@ -186,33 +189,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 </div>
 </section>
 
-<section class="view" id="signView">
-<div class="head"><div><h1>Вывески</h1><p>Смета и заказ-наряд на производство</p></div><button class="btn" onclick="goAuto()">← К расчёту</button></div>
-<div class="sg-bar"><button class="btn" id="sg-new">+ Новая</button><select id="sg-history" aria-label="Сохранённые сметы"></select><button class="btn" id="saveEstimate">Сохранить смету</button><span id="sg-msg" role="status"></span></div>
-<div class="panel">
-<div id="sg-main" class="sg-fields"></div><div id="sg-guide"></div><p class="note">Проверьте состав по макету. Для замены материала используйте «Заменить…». Указанный вручную расход сохраняется при изменении размеров.</p>
-<details id="sg-order"><summary>Заказ, цех изготовления и отгрузка</summary><div class="sg-fields" id="sg-header"></div></details>
-</div>
-<div class="panel">
-<div class="sg-bar"><h2>Материалы и работы</h2><label>Коэффициент материалов <input id="sg-coeff" type="number" min="0.01" step="0.1" list="sg-mults"></label><datalist id="sg-mults"><option>2.5</option><option>2.2</option><option>2</option></datalist></div>
-<details id="sg-import"><summary>Загрузить цены из прайса</summary>
-<p>В <a href="https://docs.google.com/spreadsheets/d/1eH9XpecSVk6CPuVfohbncgvx39JIzUHOdoXVAyGubhg/edit#gid=154002617" target="_blank" rel="noopener noreferrer">прайсе «Вывески — смета»</a> скопируйте A2:C47 и вставьте сюда. Проверьте жёлтые ставки у поставщика. Цены сохраняются в этом браузере. Сохранённые версии смет сохраняют свои ставки.</p>
-<textarea id="sg-paste" aria-label="Цены из прайса" placeholder="Позиция, единица и цена из таблицы"></textarea><button class="btn" id="sg-load">Применить к смете</button><span id="sg-loaded" role="status"></span></details>
-<p class="note">Расход на одно изделие. Сумма за весь заказ. Коэффициент 1 у готовых тарифов. Пустой коэффициент использует общий. Можно изменить любую строку.</p>
-<div id="sg-lines"></div>
-<div class="sg-bar"><select id="sg-pick" aria-label="Добавить из справочника"></select><button class="btn" id="sg-add">+ Строка</button></div>
-<div id="sg-mount-fields" class="sg-fields"></div><div id="sg-sums"></div>
-</div>
-<div class="panel">
-<h2>Задание на производство</h2><div class="sg-fields" id="sg-notes"></div>
-<details><summary>Предпросмотр наряда</summary><div id="sg-preview"></div></details>
-</div>
-<div class="panel sg-footer">
-<label class="check"><input type="checkbox" id="sg-approve"> Проверил материалы, расход, цены и состав работ по макету</label>
-<div id="sg-warning" role="status"></div>
-<div class="sg-bar"><strong id="sg-total"></strong><button id="sg-xls" class="btn">Смета Excel</button><button id="printEstimate" class="btn">Печать / PDF</button><button class="btn" id="sg-job">Наряд Excel</button><button class="btn primary" id="sg-transfer">В расчёт</button></div>
-</div>
-</section>
+<section class="view" id="signView"></section>
 
 <section class="view" id="errorView">
 <div class="head"><div><h1>Ошибки расчёта</h1><p>Обратная связь менеджеров по распознаванию, раскладке, цене и постобработке.</p></div><div style="display:flex;gap:8px;align-items:center"><span class="badge" id="sharedLogStatus">Общий журнал: подключение…</span><button class="btn" id="exportErrors">Скачать CSV ошибок</button></div></div>
@@ -253,7 +230,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 </div>
 
 <script>
-const CALC_VERSION='signs-2026-12-17.54';
+const CALC_VERSION='signs-2026-12-17.55';
 const ordersDemoToken=new URLSearchParams(location.search||'').get('ordersDemo');
 const embeddedOrderDemo=Boolean(ordersDemoToken&&typeof window!=='undefined'&&window.parent!==window
   &&document.referrer&&new URL(document.referrer).origin===location.origin);
@@ -1703,24 +1680,7 @@ function parseSign(source,t){
  font:/пропис/.test(t)?1:/засеч/.test(t)?2:0,variant:kind==='double'?5:/эконом/.test(t)?0:/баннер/.test(t)?2:/сложн/.test(t)?4:/подклейк/.test(t)?3:1};
 }
 function signGuide(x){
- const s=catalogData?.sections;if(!s)return '';
- const area=x.width*x.height/1e6;
- if(x.kind==='cross'&&area&&x.width!==x.height)return 'Нестандартный крест · уточните габариты по макету';
- if(x.kind==='cross'&&area){
-   const c=s.pharmacy_crosses,st=c.standard_sizes.find(r=>r.name===x.width+'×'+x.height+' мм');
-   const quote=i=>money(x.qty*(st?st[i?'two_side':'one_side']:area*c.per_m2[i].price));
-   return (st?'Стандарт 1.4':'Пиксельный по площади 1.4')+' · '+(x.sides?quote(x.sides-1):'1 сторона '+quote(0)+' · 2 стороны '+quote(1));
- }
- if(['box','double'].includes(x.kind)&&area){
-   const p=s.lightboxes.products[x.variant];
-   return 'Ориентир 1.2 · '+p.name+' · '+(p.price_from?'от ':'≈ ')+money((p.price_from||p.price_approx)*area*x.qty);
- }
- if(['frame','base','halo','plain'].includes(x.kind)&&x.letterH){
-   const k=x.kind==='plain'?'nonlit_letters':x.kind==='halo'?'halo_letters':'lit_letters',r=s.volume_letters_quick[k][x.font],cm=Math.max(x.letterH,x.letterW||0)/10;
-   const band=Object.entries(r.prices_per_cm_height).find(([range])=>{const [a,b]=range.replace('+','').split('-').map(Number);return cm>=a&&(!b||cm<=b)});
-   if(band)return 'Ориентир 1.3 · '+r.font+' · '+money(Math.max(x.count===1?(x.kind==='plain'?2000:3000):0,cm*band[1]*x.count)*x.qty)+' за буквы без основания';
- }
- return 'По макету · заполните смету';
+ return [x.width&&x.height?x.width+' × '+x.height+' мм':'',x.depth?'глубина '+x.depth+' мм':'',x.mount==='percent'?'с монтажом':''].filter(Boolean).join(' · ');
 }
 function signPreview(i,x,source){
  if(embeddedOrderDemo)return '<div class="detected-card"><b>'+signKinds[x.kind]+'</b><p>Смета и наряд для цеха оформляются отдельно в разделе «Вывески».</p></div>';
@@ -4197,6 +4157,6 @@ if(embeddedOrderDemo){
 }
 
 </script>
-<script src="signs.js?v=54"></script>
+<script src="signs.js?v=55"></script>
 </body>
 </html>
