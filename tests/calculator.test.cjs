@@ -952,11 +952,12 @@ test('Вывески открывают смету и не добавляют о
    assert.equal(c.addAll().length,0);
  }
 });
-test('Справочная стоимость из 1.2–1.4 и размеры из свободного ТЗ',async()=>{
+test('Карточка вывески показывает размеры без цены из общего прайса',async()=>{
  const c=await calculator();
- for(const [s,expected] of [['Световой короб 1000х500 мм + монтаж','10950'],['Объёмные буквы 300 мм 5 шт','33300'],['Аптечный крест 500х500 мм двухсторонний','30332']]){
+ for(const s of ['Световой короб 1000х500 мм + монтаж','Объёмные буквы 300 мм 5 шт','Аптечный крест 500х500 мм двухсторонний']){
   const [x,...rest]=await c.recognize(s);
   assert.equal(rest.length,0);
-  assert.ok(c.run('signGuide(detected[0])').replace(/\s/g,'').includes(expected),s);
+  assert.doesNotMatch(c.run('signGuide(detected[0])'),/₽|Ориентир/);
+  if(x.kind==='box')assert.equal(c.run('signGuide(detected[0])'),'1000 × 500 мм · с монтажом');
  }
 });
