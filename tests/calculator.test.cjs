@@ -849,3 +849,96 @@ test('1.7: place required, print charged once, combined sizes share a work minim
  await c.recognize('Наклейки на авто 1х1 м без монтажа и демонтажа');
  close(c.run('liveQuote(detected[0]).price'),603.9);
 });
+
+test('3.4 — все 28 полных тиражей из прайса, без повторного умножения',async()=>{
+ const c=await calculator();
+ const tiers=[500,1000,2000,3000,5000,10000,20000];
+ for(const [paper,prices] of [
+   ['Газетная 1+0',[1081,1665,3230,4845,7924,15746,15905]],
+   ['Офсетная 80 гр 1+0',[1341,2581,5061,7591,12501,24901,34214]],
+   ['Офсетная 80 г 4+0',[3402,5044,8328,11612,16362,31140,60696]],
+   ['Меловка глянец 90 гр 4+0',[4250,6740,11721,15031,23996,46408,91233]]
+ ])for(const [i,q] of tiers.entries()){
+   const t='Плейсметы А3 '+paper+' '+q+' шт';
+   await c.recognize(t);assert.equal(c.run('liveQuote(detected[0]).price'),prices[i],t);
+ }
+ assert.equal(c.run('managerPriceRows(catalogData.sections.placemats,"placemats").length'),28);
+});
+
+test('3.4 — выбор в карточке сохраняется при дописывании ТЗ, новая бумага в ТЗ приоритетна',async()=>{
+ const c=await calculator();
+ await c.recognize('Плейсмет');
+ assert.ok(c.run('liveQuote(detected[0]).error'));
+ c.run('printChange(0,"variant","full")');
+ await c.recognize('Плейсмет 750 шт');
+ assert.equal(c.run('liveQuote(detected[0]).price'),5103);
+ await c.recognize('Плейсмет 750 шт газетная');
+ assert.equal(c.run('liveQuote(detected[0]).price'),1622);
+ assert.match(c.addAll()[0].name,/Газетная.*750/);
+ assert.equal(c.run("printSuggestions('плейсмат').length"),4);
+});
+
+test('3.4 и 3.10 — не экстраполировать за сетку, не подменять материал и формат',async()=>{
+ for(const t of ['Плейсметы А4 газетная 1000 шт','Плейсмат А3 4+4 80 г 500 шт','Плейсметы 80 г 4+0 499 шт','Плейсметы газетная 20001 шт','Плейсметы А3 750 шт','Дорхенгер 100 шт','Дорхенгер ПЭТ 9 шт','Дорхенгер ПЭТ 501 шт','Дорхенгер ПЭТ 70×170 50 шт','Дорхенгер ПЭТ 4+0 50 шт','Дорхенгер Евро 100 шт','Дорхенгер бумажный 300 г 500 шт','Крючки на дверь гирька А5 100 шт']){
+   const c=await calculator();await c.recognize(t);
+   assert.ok(c.run('liveQuote(detected[0]).error'),t);assert.equal(c.addAll().length,0,t);
+ }
+});
+
+test('3.10 — ПЭТ 75×170 с белым, промежуточный тираж по предыдущей ставке',async()=>{
+ const c=await calculator();
+ for(const [q,price] of [[10,4480],[25,11200],[50,7500],[75,11250],[100,13900],[500,59500]]){
+   await c.recognize('Крючки на дверь ПЭТ 75×170 мм 4+4 '+q+' шт');
+   assert.equal(c.run('liveQuote(detected[0]).price'),price);
+ }
+ assert.match(c.addAll()[0].name,/белым/);
+ assert.equal(c.run('managerPriceRows(catalogData.sections.doorhangers,"doorhangers").length'),4);
+ assert.equal(c.run('managerPriceRows(catalogData.sections.paper_labels,"paper_labels").length'),0);
+ await c.recognize('Бумажные этикетки 65 г 145×85 мм 500 шт');
+ assert.match(c.run('liveQuote(detected[0]).error'),/устарел/);
+});
+
+test('3.5 и 3.7 — металлическая пружина, сканирование и блоки БСО имеют разные единицы',async()=>{
+ for(const [t,price] of [
+   ['Переплет на пружину А4 100 листов',66],['Переплёт на пружину А4 100 листов 3 шт',198],
+   ['Переплёт на пружину А3 2 шт',220],['Переплёт на пружину А5 2 шт',66],['Пружина А6 1 шт',22],
+   ['Сканирование А4 2 листа с двух сторон',132],['Сканирование А3 10 страниц',550],
+   ['Склейка 10 блоков БСО',320],['Склейка блоков БСО 11 шт',231],['Склейка блоков БСО 100 шт',2100]
+ ]){
+   const c=await calculator();await c.recognize(t);
+   assert.equal(c.addAll()[0]?.price,price,t);
+ }
+ for(const t of ['Пружина А3 по длинной стороне','Переплёт пластиковой пружиной А4','Сканирование А2','Склейка блоков БСО 101 шт']){
+   const c=await calculator();await c.recognize(t);assert.ok(c.run('liveQuote(detected[0]).error'),t);
+ }
+});
+
+test('Офсет — точный круг, прямоугольник с поворотом по вмещающему размеру',async()=>{
+ const c=await calculator();
+ for(const t of ['Круглые наклейки офсет 60 мм 500 шт','Офсет наклейки круг 60 1000 шт','Этикетка офсет Ø60 500 шт']){
+   await c.recognize(t);
+   assert.match(c.run('liveQuote(detected[0]).error'),/Такого штанца нет.*Ø60.*Ø50.*Ø70.*Ø95.*Ø110/);
+   assert.equal(c.addAll().length,0);
+ }
+ await c.recognize('Круглые наклейки офсет 70 мм 500 шт');
+ assert.equal(c.run('liveQuote(detected[0]).price'),2390);
+ for(const size of ['88х48 мм','48х88 мм','8,8×4,8 см']){
+   await c.recognize('Наклейки офсет прямоугольные '+size+' 500 шт');
+   assert.equal(c.run('liveQuote(detected[0]).price'),1170);
+   assert.match(c.run('liveQuote(detected[0]).details[0]'),/50×90/);
+ }
+});
+
+test('Рабочий прайс без тиснения, бумажных дорхенгеров и устаревшего листа',async()=>{
+ const c=await calculator();
+ assert.equal(c.run('catalogIndex.some(r=>["foil_stamping","paper_labels"].includes(r.sectionKey)||r.sectionKey==="doorhangers"&&!r.name.includes("ПЭТ"))'),false);
+ await c.recognize('Тиснение фольгой А6 100 шт');
+ assert.match(c.run('liveQuote(detected[0]).error'),/исключено/);
+ await c.recognize('Дорхенгер ПЭТ 25 шт');
+ assert.match(c.run('liveQuote(detected[0]).details[1]'),/Выгоднее заказать 50/);
+ assert.equal(c.run('liveQuote(detected[0]).price'),11200);
+ await c.recognize('Плейсмет А3 80 г 4 + 0 750');
+ assert.equal(c.run('liveQuote(detected[0]).price'),5103);
+ await c.recognize('Сканирование А4 100 листов 2 стороны');
+ assert.equal(c.run('liveQuote(detected[0]).price'),6600);
+});
