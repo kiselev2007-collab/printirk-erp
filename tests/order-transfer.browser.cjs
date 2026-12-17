@@ -56,37 +56,29 @@ async function test(){
   await quote(66);
   await p.getByRole('spinbutton',{name:'Переплётов, шт.'}).fill('3');
   await quote(198);
-  // Sign estimate and separate production order, using only synthetic values.
+  // Sign formulas with synthetic unit rates. No access to the live spreadsheet.
   await input.fill('Световой короб 1000х500 мм глубина 100 мм с монтажом');
   await p.getByRole('button',{name:'Открыть смету и ТЗ'}).click();
-  assert.equal(await p.inputValue('#sg-width'),'1000');
-  assert.equal(await p.inputValue('#sg-height'),'500');
-  assert.equal(await p.inputValue('#sg-depth'),'100');
+  assert.equal(await p.inputValue('#sg-width'),'1');
+  assert.equal(await p.inputValue('#sg-height'),'0.5');
+  assert.equal(await p.inputValue('#sg-depth'),'0.1');
   assert.equal(await p.inputValue('#sg-pct'),'20');
   assert.equal(await p.locator('#sg-transfer').isEnabled(),false);
-  assert.match((await p.innerText('#sg-guide')).replace(/\s/g,''),/10950/);
-  await p.click('#sg-import summary');
-  await p.fill('#sg-paste','Акрил молочный 3 мм\tм²\t2 000,00\nМодуль ELF SOL+ 2SMD\tшт.\t40\nБП ELF герметичный 250 Вт\tшт.\t2000\nКлей Оконг\tшт.\t300\nКрепёж\tкомпл.\t500');
+  const prices="Тюббинг 15х15+покраска\tм.п\t100\tS4\nТюббинг 20х20+покраска\tм.п\t100\tS5\nТюббинг 20х40+покраска\tм.п\t100\tS6\nКомпозит 1200х4000\tм²\t100\tS9\nКомпозит 1500х4000\tм²\t100\tS10\nПВХ 8 мм\tм²\t100\tS11\nПВХ 10 мм\tм²\t100\tS12\nОраджет 720 дпи\tм²\t100\tS15\nОраджет 1440 дпи\tм²\t100\tS16\nОраджет 720 дпи+ламинация\tм²\t100\tS17\nОраджет 1440 дпи+ламинация\tм²\t100\tS18\nТранслюцент 720 дпи\tм²\t100\tS19\nТранслюцент 1440 дпи\tм²\t100\tS20\nТранслюцент 720 дпи+ламинация\tм²\t100\tS21\nТранслюцент 1440 дпи+ламинация\tм²\t100\tS22\nОракал 641 цветной\tм²\t100\tS23\nОракал 641 цветной+нарезка\tм²\t100\tS24\nОракал зеркальный\tм²\t100\tS25\nОракал зеркальный+нарезка\tм²\t100\tS26\nОракал 8500 цветной\tм²\t100\tS27\nОраджет белый\tм²\t100\tS28\nУФ печать\tм²\t100\tS29\nПВХ 5 мм\tм²\t100\tS32\nПВХ 8 мм\tм²\t100\tS33\nПВХ 10 мм\tм²\t100\tS34\nПВХ 2 мм\tм²\t100\tS36\nПВХ 3 мм\tм²\t100\tS37\nПВХ 5 мм\tм²\t100\tS38\nПВХ 8 мм\tм²\t100\tS39\nАкрил цветной 3 мм\tм²\t100\tS40\nАкрил 2 мм. молочный\tм²\t100\tS41\nАкрил молочный 3 мм\tм²\t100\tS43\nАкрил прозрачный 3 мм\tм²\t100\tS44\nАкрил цветной 3 мм\tм²\t100\tS45\nАкрил прозрачный 10 мм\tм²\t100\tS46\nСотовый поликарбонат 4мм\tм²\t100\tS47\nБаннер транслюцентный 360 дпи\tм²\t100\tS48\n1 линз 0,3 Вт. холодный белый\tШт.\t100\tS50\n2х линз 0,72 Вт. холодный белый\tШт.\t100\tS51\n3х линз 1,08 Вт. холодный белый\tШт.\t100\tS52\n4х линз 1,44 Вт. холодный белый\tШт.\t100\tS53\n60 ватт уличный\tШт.\t100\tS55\n60 ватт интерьерный\tШт.\t100\tS56\n100 ватт уличный\tШт.\t100\tS57\n100 ватт интерьерный\tШт.\t100\tS58\n150 ватт уличный\tШт.\t100\tS59\n150 ватт интерьерный\tШт.\t100\tS60\n200 ватт уличный\tШт.\t100\tS61\n200 ватт интерьерный\tШт.\t100\tS62\n300 ватт уличный\tШт.\t100\tS63\n300 ватт интерьерный\tШт.\t\tS64\nКлей космофен\tШт.\t100\tS66\nКлей Инкрустация\tШт.\t100\tS67\nБаннер 300 гр.+ печать\tм²\t100\tS68\nБаннер 440 гр. + печать\tм²\t100\tS69\nФотореле\tШт.\t100\tS70\nФурнитура Кабель+разное\tкомпл.\t100\tS71\nПВХ 1-5 мм\tп.м.\t100\tS74\nПВХ 6-10 мм\tп.м.\t100\tS75\nАкрил 1-2 мм\tп.м.\t100\tS76\nАкрил 3-4 мм\tп.м.\t100\tS77\nАКП\tп.м.\t100\tS78\nАкрил 3-4 мм с бортом\tп.м.\t100\tS79\nПВХ 1-5 мм с бортом\tп.м.\t100\tS80";
+  await p.fill('#sg-paste',prices);
   await p.click('#sg-load');
-  assert.match(await p.innerText('#sg-loaded'),/5/);
-  await p.fill('#sg-led','12');
-  await p.fill('#sg-psu','1');
-  await p.selectOption('#sg-transport','hours');
-  await p.fill('#sg-hours','2');
-  await p.click('#sg-order summary');
-  await p.selectOption('#sg-workshop','Ангарск');
-  for(const [k,v] of Object.entries({client:'Тестовый объект',number:'271I',manager:'Менеджер',due:'2027-12-31',place:'Цех',assembly:'Крепить по макету',paint:'Белый',power:'Вывод слева по схеме',install:'По адресу',packing:'Плёнка и фото',mockup:'https://example.org/mockup'}))await p.fill('#sg-'+k,v);
-  for(const id of [16,19,22]){
-    await p.selectOption('#sg-pick',String(id));
-    await p.click('#sg-add');
-  }
-  await p.check('#sg-approve');
-  assert.equal(await p.innerText('#sg-job'),'Наряд Excel');
+  const rub=async id=>Number((await p.innerText(id)).replace(/\D/g,''));
+  assert.equal(await rub('#sg-total'),1710);
+  await p.fill('#sg-number','271I');
+  await p.click('#sg-details summary');
+  const signText=await p.inputValue('#sg-text');
+  assert.match(signText,/1000 × 500 × 100 мм/);
+  assert.doesNotMatch(signText,/руб|₽|Коэффициент|Стоимость|Смета/);
+  await p.fill('#sg-text',signText+'\nСобрать по макету.');
   await p.click('#saveEstimate');
-  const amount=await p.innerText('#sg-total');
   await p.click('#sg-new');
   await p.selectOption('#sg-history','0');
-  assert.equal(await p.innerText('#sg-total'),amount);
+  assert.equal(await rub('#sg-total'),1710);
   assert.equal(await p.inputValue('#sg-number'),'271I');
   for(const id of ['xls','job']){
     const event=p.waitForEvent('download');
@@ -96,15 +88,32 @@ async function test(){
     if(process.env.SIGN_TEST_DIR)await dl.saveAs(path.join(process.env.SIGN_TEST_DIR,id+'.xlsx'));
   }
   await p.click('#sg-transfer');
-  assert.equal((await p.innerText('#autoFinal')).replace(/\D/g,''),amount.replace(/\D/g,''));
-  assert.match(await p.innerText('#autoRows'),/Фрезеровка/);
+  assert.equal(await rub('#autoFinal'),1710);
   await p.getByRole('button',{name:'Смета и ТЗ',exact:true}).click();
   await p.selectOption('#sg-mount','manual');
   await p.fill('#sg-manual','1000');
-  await p.check('#sg-approve');
+  await p.fill('#sg-transport','300');
   await p.click('#sg-transfer');
-  assert.equal((await p.innerText('#autoFinal')).replace(/\D/g,''),'23149');
+  assert.equal(await rub('#autoFinal'),2725);
   assert.equal(await p.locator('#autoRows tr').count(),1);
+  await p.getByRole('button',{name:'Смета и ТЗ',exact:true}).click();
+  for(const kind of ['frame','base','halo','slot']){
+    await p.click('#sg-new');
+    await p.selectOption('#sg-kind',kind);
+    const dims={perim:'4',area:'0.5',...(kind==='slot'?{}:{depth:'0.1'}),...(kind==='frame'?{}:{baseP:'3',baseA:'0.5',baseD:'0.1'})};
+    for(const [key,v] of Object.entries(dims))await p.fill('#sg-'+key,v);
+    assert.ok(await rub('#sg-total')>0,kind);
+    if(kind==='slot')assert.match(await p.innerText('#row-backFilm output'),/0,5 м²/);
+    if(kind==='base')assert.match(await p.innerText('#row-base output'),/0,8 м²/);
+    if(kind==='frame')assert.match(await p.innerText('#row-side output'),/0,4 м²/);
+    if(kind==='halo')assert.match(await p.innerText('#row-baseFilm output'),/0,8 м²/);
+    await p.fill('#sg-psu','1');
+    await p.selectOption('[data-pick="psu"]','64');
+    assert.equal(await p.locator('#sg-transfer').isEnabled(),false);
+    await p.selectOption('[data-pick="psu"]','55');
+    assert.equal(await p.locator('#sg-transfer').isEnabled(),true);
+    await p.click('#saveEstimate');
+  }
   assert.deepEqual(errors,[]);
   await p.goto('http://localhost/orders-demo.html#manager/0');
   await p.click('#newOrder');
