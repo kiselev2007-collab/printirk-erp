@@ -779,3 +779,73 @@ test('offset sticker run survives bubbling input before the select change handle
    assert.equal(c.elements.get('add-0').disabled,false);
  }
 });
+
+test('2.3: plain cutting, rotation, area, explicit blade length and width limits',async()=>{
+ const c=await calculator();
+ for(const [t,v] of [['1х1 м',990],['8500х1000 мм',8415],['1000х641 мм',634.59],['3х1,15 м',3415.5],['материал заказчика 2 м²',1980],
+  ['1000х500 мм 2 шт',990],['10 пог. м',99],['проход ножа 10 м',99],['100 м.п.',990],['1х1 м без выборки и монтажки',990]]){
+  await c.recognize('Плоттерная резка '+t);
+  const q=c.run('liveQuote(detected[0])');
+  assert.equal(q.price,v,t);
+  if(v===99)assert.match(q.details.join(' '),/Рекомендуемый минимум.*399/);
+ }
+ for(const t of ['','1160х1400 мм','1х1 м 0 шт','проход ножа 10 м с выборкой','1х1 м с монтажом']){
+  await c.recognize('Плоттерная резка '+t);assert.ok(c.run('liveQuote(detected[0]).error'),t);
+ }
+});
+test('2.3: only individual material and service rates apply, minima are advisory',async()=>{
+ const c=await calculator();
+ for(const [t,v] of [['Oracal 641',3279],['Oracal 8500',5079],...['золото','хром','серебро','бронза'].map(t=>['Оракал 641 '+t,3419])]){
+   await c.recognize('Плоттерная нарезка '+t+' 1х1 м + выборка + монтажка');
+   assert.equal(c.run('detected.length'),1);
+   assert.equal(c.run('liveQuote(detected[0]).price'),v,t);
+ }
+ c.run('catalogData.sections.plotter_cut.standard[0].price=3');
+ await c.recognize('Плоттерная резка Oracal 641 800х500 мм с выборкой и монтажкой');
+ const [q]=c.addAll();close(q.price,1311.6);
+ assert.equal(q.details.filter(d=>d.includes('Рекомендуемый минимум')).length,3);
+ assert.match(q.name,/выборка.*монтажка/i);
+});
+test('2.3: supplier rates, area independent of total blade length, no stale supplier quote',async()=>{
+ const c=await calculator();
+ for(const t of ['флуоресцентная плёнка','светоотражающая 5200','термовинил','пескоструйная','напольная ламинация']){
+  await c.recognize('Плоттерная резка '+t+' 0,4 м2 с выборкой и монтажкой');
+  assert.match(c.run('liveQuote(detected[0]).error'),/поставщика/);
+  c.run('detected[0].supplier=500');close(c.run('liveQuote(detected[0]).price'),1151.6);
+  c.run("plotChange(0,'film','cut')");
+  assert.equal(c.run('detected[0].supplier'),0);
+ }
+ await c.recognize('Плоттерная резка 10 пог. м, 2 м², 5 шт, выборка');
+ assert.equal(c.run('liveQuote(detected[0]).price'),897);
+});
+test('2.3: incomplete draft and changes work without intercepting printed stickers',async()=>{
+ const c=await calculator();
+ await c.recognize('Плоттерная резка');assert.equal(c.elements.get('add-0').disabled,true);
+ assert.match(c.elements.get('detected').innerHTML,/Материал заказчика/);
+ c.run("plotChange(0,'film','std');plotChange(0,'weed',true)");
+ await c.recognize('Плоттерная резка 1х1 м');
+ assert.equal(c.run('liveQuote(detected[0]).price'),2789);
+ await c.recognize('Наклейки А3 цифра 12 шт плоттер');assert.equal(c.run('liveQuote(detected[0]).price'),2400);
+ await c.recognize('Наклейки на плёнке 1х1 м 720 dpi плоттерная резка');assert.equal(c.run('liveQuote(detected[0]).price'),1594);
+});
+test('1.7: vehicle work without print, separate minima and price above threshold',async()=>{
+ const c=await calculator();
+ for(const [t,v] of [['Плёнка на авто 1000х500 мм 720 dpi монтаж в цехе',4603.9],['Монтаж пленки на авто 2х1 м в цехе',4000],['Демонтаж наклеек с машины 1 м² на выезде',5500],
+   ['Монтаж и демонтаж на авто 1х1 м в цехе',8000],['Монтаж и демонтаж на авто 1х1 м на выезде',11000],
+   ['Монтаж пленки на авто 3х1 м на выезде',5970]]){
+  await c.recognize(t);assert.equal(c.run('liveQuote(detected[0]).price'),v,t);
+ }
+});
+test('1.7: place required, print charged once, combined sizes share a work minimum',async()=>{
+ const c=await calculator();
+ await c.recognize('Наклейки на авто 1х1 м + монтаж + демонтаж');
+ assert.match(c.run('liveQuote(detected[0]).error'),/место/);
+ assert.match(c.elements.get('detected').innerHTML,/Место работ/);
+ c.run("stickerSet(0,'location','site')");close(c.run('liveQuote(detected[0]).price'),11603.9);
+ const [q]=c.addAll();assert.match(c.run('autoSummaryLabel(autoItems[0])'),/монтаж.*демонтаж.*выезде/);
+ assert.equal(q.details.filter(l=>l.includes('минимум')).length,2);
+ await c.recognize('Наклейки на авто 1000х500мм 1 шт, 1000х500мм 1 шт монтаж в цехе');
+ close(c.run('liveQuote(detected[0]).price'),5207.8);
+ await c.recognize('Наклейки на авто 1х1 м без монтажа и демонтажа');
+ close(c.run('liveQuote(detected[0]).price'),603.9);
+});
