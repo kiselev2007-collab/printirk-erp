@@ -16,7 +16,7 @@ function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))||fa
 let book=read(ratesKey,{}),history=read(historyKey,[]),dirty=false;
 function fresh(x={}){
  const kind=x.kind||'box',w=x.width/1000||0,h=x.height/1000||0,dep=x.depth/1000||0;
- return {kind,uid:crypto.randomUUID(),source:x.source||'',number:'',date:new Date().toLocaleDateString('ru-RU'),
+ return {kind,visitMin:visitMinimum(),uid:crypto.randomUUID(),source:x.source||'',number:'',date:new Date().toLocaleDateString('ru-RU'),
  qty:x.qty||1,frame:0,width:w,height:h,depth:dep,perim:0,area:0,
  baseP:w&&h?2*(w+h):0,baseA:w*h,baseD:kind==='slot'?dep:0,
  led:0,psu:0,relay:false,coeff:2.5,mount:x.mount||'none',pct:20,manual:0,transport:0,
@@ -74,8 +74,10 @@ function lines(){
 function totals(){
  const rows=lines(),missing=rows.filter(r=>r.sum===null);
  const production=Math.round((rows.length?rows.reduce((s,r)=>s+r.sum,0):d.custom)*d.qty);
- const mount=d.mount==='manual'?d.manual:d.mount==='percent'?Math.round(production*d.pct/100):0;
- return {rows,missing,production,mount,total:production+mount+d.transport};
+ const rawMount=d.mount==='manual'?d.manual:d.mount==='percent'?Math.round(production*d.pct/100):0;
+ const notes=[];
+ const mount=d.mount==='none'?0:rawMount+minimumDelta(notes,'выезда на монтаж',d.visitMin??0,rawMount);
+ return {rows,missing,production,mount,notes,total:production+mount+d.transport};
 }
 function title(){return signKinds[d.kind]+' · '+d.qty+' шт.'}
 function jobText(rows){
@@ -146,6 +148,7 @@ function workbookRows(_,job){
  for(const r of t.rows)if(r.qty)line([r.title,names[r.n],fmt(r.qty)+' '+r.unit,r.rate,r.factor,Math.round(r.sum*d.qty*100)/100]);
  line(['Изготовление',t.production],2);
  if(t.mount)line(['Монтаж',t.mount]);
+ for(const note of t.notes)line([note],0,true);
  if(d.transport)line(['Транспорт',d.transport]);
  line(['Итого, ₽',t.total],3);
  return {data,cols:[26,38,16,13,10,17]};
@@ -229,7 +232,7 @@ function draw(){
  <div class="sg-money">Изготовление <b id="sg-production"></b></div>
  <label class="sg-money">Монтаж<select id="sg-mount">${opts([['none','Без монтажа'],['percent','% от изготовления'],['manual','Суммой']],d.mount)}</select></label>
  ${field(['pct','Монтаж, %'])}${field(['manual','Монтаж, ₽'])}
- <div class="sg-money" id="sg-mountSum"></div>
+ <div class="sg-money" id="sg-mountSum"></div><div class="minimum-note" id="sg-mountNote" role="status"></div>
  ${field(['transport','Транспорт, ₽'])}
  <div class="sg-money sg-final">Итого <output id="sg-total"></output></div>
  <div id="sg-warning" class="sg-info"></div>
@@ -261,7 +264,8 @@ function update(){
   d.mount==='manual'&&!d.manual||d.mount==='percent'&&!d.pct?'Укажите стоимость монтажа':!Number.isFinite(t.total)||t.total<=0?'Проверьте сумму':'';
  el('sg-warning').textContent=error;
  el('line-pct').hidden=d.mount!=='percent';el('line-manual').hidden=d.mount!=='manual';
- el('sg-mountSum').hidden=d.mount!=='percent';
+ el('sg-mountSum').hidden=d.mount==='none';
+ el('sg-mountNote').textContent=error?'':t.notes.join('');
  el('sg-mountSum').textContent=error?'':'Монтаж · '+money(t.mount);
  el('sg-production').textContent=bad||t.missing.length||!t.production?'—':money(t.production);
  el('sg-total').textContent=error?'—':money(t.total);
@@ -291,7 +295,7 @@ function applyRates(){
   rates[i]=num||null;
  }
  if(Object.keys(rates).length!==64||!Object.values(rates).some(Boolean))throw Error('Нужен весь диапазон A2:D65');
- localStorage.setItem(ratesKey,JSON.stringify(rates));book=rates;d.rates={...book};dirty=true;
+ localStorage.setItem(ratesKey,JSON.stringify(rates));book=rates;d.rates={...book};d.visitMin=visitMinimum();dirty=true;
  el('sg-import').open=false;el('sg-paste').value='';
  status('Загружено ставок · '+Object.values(rates).filter(Boolean).length);update();
 }
@@ -318,7 +322,7 @@ function print(){
 function transfer(){
  const t=totals();if(!save())return;
  const item={name:title(),price:t.total,costKnown:false,cost:0,source:d.source||title(),
- details:['Изготовление · '+money(t.production),t.mount?'Монтаж · '+money(t.mount):'',d.transport?'Транспорт · '+money(d.transport):''].filter(Boolean),
+ details:['Изготовление · '+money(t.production),t.mount?'Монтаж · '+money(t.mount):'',...t.notes,d.transport?'Транспорт · '+money(d.transport):''].filter(Boolean),
  signEstimate:true,parsed:JSON.stringify({type:'signJob',uid:d.uid,qty:d.qty})};
  const prev=autoItems.findIndex(v=>v.signEstimate&&JSON.parse(v.parsed).uid===d.uid);
  if(prev<0)autoItems.push(item);else autoItems[prev]=item;
@@ -331,7 +335,7 @@ root.addEventListener('input',e=>{
  else if(v.id==='sg-number')d.number=v.value;
  else if(v.id==='sg-text')d.text=v.value;
  else return;
- dirty=true;status('');update();
+ if(k)d.visitMin=visitMinimum();dirty=true;status('');update();
 });
 root.addEventListener('change',e=>{
  const v=e.target;
@@ -348,7 +352,7 @@ root.addEventListener('change',e=>{
  else if(v.id==='sg-mount')d.mount=v.value;
  else if(v.id==='sg-relay')d.relay=v.checked;
  else return;
- dirty=true;status('');update();
+ d.visitMin=visitMinimum();dirty=true;status('');update();
  if(v.dataset.pick)root.querySelector('[data-pick="'+v.dataset.pick+'"]').focus({preventScroll:true});
 });
 root.addEventListener('click',e=>{
@@ -358,7 +362,7 @@ root.addEventListener('click',e=>{
   if(s===null)return;
   const n=Number(s.replace(/\s/g,'').replace(',','.'));
   if(!Number.isFinite(n)||n<=0){status('Введите цену больше нуля');return}
-  d.rates[i]=n;dirty=true;status('');update();
+  d.rates[i]=n;d.visitMin=visitMinimum();dirty=true;status('');update();
  }
  switch(v.id){
  case 'sg-reset':delete d.text;dirty=true;update();break;

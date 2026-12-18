@@ -61,6 +61,9 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 #autoView .detected-card{border-radius:13px;padding:14px;background:#fff;border:1px solid #dce3ee;font-size:14px}
 #autoView .detected-head{align-items:center;gap:8px;flex-wrap:wrap}
 #autoView .detected-head small{max-width:330px;color:#65768b}
+.minimum-note{display:block;margin:8px 0;padding:8px 11px;border-radius:8px;background:#fff3db;color:#75460a;font-size:13px;font-weight:600;line-height:1.5;white-space:pre-line}
+.minimum-note:empty{display:none}
+.minimum-detail{color:#854908;font-weight:650}
 .live-price{margin-left:auto;font-weight:750;font-size:17px;color:#186748}
 .live-price[data-error=yes]{color:#985014;font-size:13px;max-width:330px}
 .edit-grid,.finish-line,.finish-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
@@ -230,7 +233,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 </div>
 
 <script>
-const CALC_VERSION='signs-2026-12-17.55';
+const CALC_VERSION='minimums-2026-12-18.56';
 const ordersDemoToken=new URLSearchParams(location.search||'').get('ordersDemo');
 const embeddedOrderDemo=Boolean(ordersDemoToken&&typeof window!=='undefined'&&window.parent!==window
   &&document.referrer&&new URL(document.referrer).origin===location.origin);
@@ -508,7 +511,7 @@ function managerPriceRows(sec,key){
  if(key==='paper_labels'||key==='foil_stamping')return []; // Исключены из рабочего прайса.
  if(sec?.status&&/historical|needs_price_refresh|needs_review/i.test(sec.status))return [];
  if(key==='plotter_cut')return [...sec.materials,...sec.work].map(m=>({name:m.name,
-    conditions:(m.minimum?'Рекомендуемый минимум '+money(m.minimum)+' · ':'')+(m.blade_meter?'или '+exactRub(m.blade_meter)+'/пог. м':'по площади'),
+    conditions:(m.minimum?'Минимум за операцию '+money(m.minimum)+' · ':'')+(m.blade_meter?'или '+exactRub(m.blade_meter)+'/пог. м':'по площади'),
     price:m.price?money(m.price)+'/м²':'Цена поставщика × 2'}));
  if(key==='paper_stickers')return stickerPriceRows(sec);
  if(key==='design')return designRows(sec);
@@ -768,10 +771,27 @@ function apparelTierPrice(tiers,qty){
 function simpleTierUnit(tiers,qty){
  let best=null;for(const r of (tiers||[])){if(qty>=Number(r[0]))best=Number(r[1]);else break}return best;
 }
-function addMinimumRecommendation(parts,label,min,actual){
- min=Number(min||0);actual=Number(actual||0);
- if(min>0&&actual<min)parts.push('Рекомендуемый минимум '+label+': '+money(min)+' · автоматически не применяется');
+// Сумма доплаты за одну операцию. Для нескольких размеров сначала собираем
+// весь объём в карточке, включая размеры, уже превышающие порог.
+const minimumPrefix='Применена минимальная стоимость';
+function minimumDelta(details,label,min,raw,group=null){
+ min=Number(min);
+ if(!(min>0&&raw>=0&&Number.isFinite(raw)))return 0;
+ if(group){
+   const prev=group.get(label);
+   group.set(label,{min,raw:(prev?.raw||0)+raw});
+   return 0;
+ }
+ const delta=min-raw;
+ if(delta<1e-8)return 0;
+ details.push(minimumPrefix+' '+label+' — '+money(min)+' (по расчёту '+exactRub(raw)+')');
+ return delta;
 }
+function applyGroupMinimums(item,group){
+ for(const [label,{min,raw}] of group)item.price+=minimumDelta(item.details,label,min,raw);
+ return item;
+}
+const isMinimumLine=s=>s.startsWith(minimumPrefix);
 function frameTariff(name){return (installationSection().frames||[]).find(x=>norm(x.name)===norm(name))||null}
 function timberFrameTariffs(){return (installationSection().frames||[]).filter(x=>/брусок/i.test(x.name||''))}
 function bannerTensionTariff(){return (installationSection().mounting||[]).find(x=>/Натяжка баннера на изготовленную из бруска конструкцию/i.test(x.name||''))||null}
@@ -1187,7 +1207,7 @@ function plotQuote(x){
  function add(label,rate,amount,unit,min){
    const part=rate*amount;price+=part;
    details.push(label+' · '+summaryNumber(amount,6)+' '+unit+' × '+exactRub(rate)+' = '+exactRub(+part.toFixed(2)));
-   if(min)addMinimumRecommendation(details,'«'+label+'»',min,part);
+   if(min)price+=minimumDelta(details,'операции «'+label+'»',min,part);
  }
  if(mat){
    if(mat.pricing&&!(x.supplier>0))return {error:'Укажите цену поставщика за м²'};
@@ -1326,7 +1346,7 @@ function stickerControls(i,x){
  const work=x.mode==='film'&&!x.auto?'<details class="more-ops" '+(x.filmMount||x.filmRemove?'open':'')+'><summary>Монтаж и демонтаж</summary><div class="edit-grid">'+filmWorkUI(i,x)+'</div></details>':'';
  return '<div class="edit-grid">'+fields+'</div>'+sizes+ops+work+'<small style="display:block;margin-top:8px" id="sticker-info-'+i+'"></small>';
 }
-function stickerQuote(x){
+function stickerQuote(x,group){
  if(!x.mode)return {error:x.conflict?'В ТЗ несколько технологий. Выберите одну.':'Выберите материал и способ печати'};
  if(x.auto&&x.mode!=='film')return {error:'Для авто выберите плёнку'};
  if(x.doubleSided)return {error:'Проверьте красочность. Для наклеек нужна односторонняя печать.'};
@@ -1339,7 +1359,7 @@ function stickerQuote(x){
  if(x.specialStock)return {error:'Для этого материала требуется отдельный тариф. Уточните ТЗ.'};
  const part={...x,w:x.wmm/1000,h:x.hmm/1000};
  if(x.mode==='film'&&!['none','gloss','matte','orajet','floor'].includes(x.lamination))return {error:'Проверьте ламинацию для плёнки'};
- const result=x.mode==='film'?stickerFilm(part):x.mode==='digital'?stickerDigital(part):stickerOffset(part);
+ const result=x.mode==='film'?stickerFilm(part,group):x.mode==='digital'?stickerDigital(part,group):stickerOffset(part,group);
  if(result.error)return result;
  if(!(result.price>0&&Number.isFinite(result.price)))return {error:'Не найден тариф по указанным параметрам'};
  const label=(x.auto?'Наклейки на авто':/этикет/i.test(x.source)?'Этикетки':'Наклейки')+' · '+stickerModes[x.mode];
@@ -1348,7 +1368,7 @@ function stickerQuote(x){
  return {cost:0,costKnown:false,...result,parsed:JSON.stringify(x),source:x.source};
 }
 
-function stickerDigital(x){
+function stickerDigital(x,group){
  if(!['none','gloss','matte','soft','glitter'].includes(x.lamination))return {error:'Выберите ламинацию для цифровой печати'};
  if(x.cut==='edge'&&(!Number.isSafeInteger(x.passes)||x.passes<1))return {error:'Введите количество проходов резки'};
  if(x.round&&x.shape!=='rect')return {error:'Скругление углов доступно для прямоугольника'};
@@ -1363,7 +1383,8 @@ function stickerDigital(x){
  if(!opts.length)return {error:'Проверьте габариты и формат листа цифровой печати'};
  const offers=[];
  for(const opt of opts){
-   const pp=digitalPostCalc(job,opt);
+   const limits=group?new Map():null;
+   const pp=digitalPostCalc(job,opt,limits);
    const details=[opt.name+' · '+opt.sheets+' лист. по '+opt.up+' шт.',
      'Печать '+x.color+' · '+opt.sheets+' × '+exactRub(opt.unit),
      'Самоклеящаяся бумага · '+opt.sheets+' × '+exactRub(opt.paper.sale)];
@@ -1374,16 +1395,17 @@ function stickerDigital(x){
      const cut=rate*opt.sheets;
      price+=cut;
      details.push('Плоттер А3 · '+opt.sheets+' × '+exactRub(rate)+' = '+exactRub(cut));
-     if(price<spec.plotter.minimum_with_print){
-       price=spec.plotter.minimum_with_print;
-       details.push('Минимум с печатью · '+money(price));
-     }
-   }else addMinimumRecommendation(details,'цифрового заказа',digitalSection().minimum_order_rub,price+pp.sale);
+     price+=minimumDelta(details,'плоттерной резки с печатью',spec.plotter.minimum_with_print,price,limits);
+   }else if(!group)price+=minimumDelta(details,'цифрового заказа',digitalSection().minimum_order_rub,price+pp.sale);
    price+=pp.sale;
    details.push(...pp.parts);
-   offers.push({price,details,cost:opt.cost+pp.cost,costKnown:!plot});
+   offers.push({price,details,cost:opt.cost+pp.cost,costKnown:!plot,limits});
  }
- return offers.sort((a,b)=>a.price-b.price)[0]||{error:'Плоттер по 3.7 указан до 100 листов А3. Уточните цену.'};
+ const best=offers.sort((a,b)=>a.price-b.price)[0];
+ if(!best)return {error:'Плоттер по 3.7 указан до 100 листов А3. Уточните цену.'};
+ const {limits,...quote}=best;
+ if(group)for(const [label,{min,raw}] of limits)minimumDelta(quote.details,label,min,raw,group);
+ return quote;
 }
 function offsetStickerTable(x){
  const sec=paperStickerSection().offset;
@@ -1396,34 +1418,34 @@ function offsetStickerTable(x){
  const tiers=row.tirages||(row.prices.length===sec.detailed_tirages.length?sec.detailed_tirages:sec.tirages);
  return {sec,row,tiers,exact:same(row)};
 }
-function stickerOffset(x){
+function stickerOffset(x,group){
  if(x.color!=='4+0'||x.lamination!=='none'||x.shape==='rect'&&x.cut==='contour')
    return {error:'В офсетной сетке нет этой обработки или красочности. Уточните ТЗ.'};
  const {sec,row,tiers,error,exact}=offsetStickerTable(x);
  if(error)return {error};
  if(x.qty<sec.minimum_qty)return {error:'Офсет · от '+sec.minimum_qty+' шт.'};
  const idx=tiers.indexOf(x.qty);
- const price=row.prices[idx];
+ let price=row.prices[idx];
  if(!(price>0))return {error:'Выберите тираж из прайса · '+tiers.join(', ')+' шт.'};
  const details=[(exact?'Самоклей · ':'Ближайший больший размер · ')+row.name,'Цена за тираж '+x.qty+' шт. · '+money(price)];
  if(x.shape!=='rect')details.push('Высечка по форме учтена в цене тиража');
- addMinimumRecommendation(details,'офсетных наклеек',sec.minimum_order_rub,price);
+ price+=minimumDelta(details,'офсетных наклеек',sec.minimum_order_rub,price,group);
  return {price,details};
 }
-function stickerFilm(x){
- if(x.auto)return vehicleStickerQuote(x);
+function stickerFilm(x,group){
+ if(x.auto)return vehicleStickerQuote(x,group);
  if(x.weed&&x.cut!=='contour')return {error:'Для выборки укажите контурную резку'};
  const plot=catalogData.sections.plotter_cut;
  if(x.cut==='contour'&&Math.min(x.w,x.h)>plot.max_cut_width_m)return {error:'Ширина резки до '+summaryNumber(plot.max_cut_width_m)+' м. Уточните раскладку.'};
  const film={...x,type:'film',contour:x.cut==='contour',edgeCut:x.cut==='edge',laminate:x.lamination!=='none'};
- const result=liveQuote(film);
+ const result=liveQuote(film,group);
  if(result.error)return result;
  if(x.weed){
    const tariff=plot.work.find(v=>v.name==='Выборка');
    const area=technologicalArea(x.w,x.h,x.qty,productionSpacingMm('contour_cut_stickers',2));
    const extra=tariff.price*area;
    result.price+=extra;result.details.push('Выборка · '+money(extra));
-   addMinimumRecommendation(result.details,'выборки',tariff.minimum,extra);result.costKnown=false;
+   result.price+=minimumDelta(result.details,'выборки',tariff.minimum,extra,group);result.costKnown=false;
  }
  result.details.unshift(stickerFilms[x.productId]+' · '+(x.uv?'УФ':x.dpi+' dpi'));
  return result;
@@ -1470,25 +1492,28 @@ function autoWorkQuote(x,area){
    const tariff=catalogData.sections.vehicle_graphics.items.find(r=>r.id===id);
    const min=tariff.minimum[x.location];
    if(!(min>0))return {error:'Укажите место работ на авто — в цехе или на выезде'};
-   const base=area*tariff.price,total=Math.max(base,min);
+   const base=area*tariff.price,total=base+minimumDelta(details,tariff.name+' · '+workLocations[x.location],min,base);
    price+=total;
-   details.push(tariff.name+' · '+workLocations[x.location]+' · '+summaryNumber(area,5)+' м² × '+money(tariff.price)+' · минимум '+money(min)+' · итого '+money(total));
+   details.push(tariff.name+' · '+workLocations[x.location]+' · '+summaryNumber(area,5)+' м² × '+money(tariff.price)+' · итого '+money(total));
  }
  return {price,details};
 }
-function vehicleStickerQuote(x){
+function vehicleStickerQuote(x,group){
  if(x.uv||x.cut!=='none'||x.mountingFilm||x.weed||!['none','gloss','matte'].includes(x.lamination))
    return {error:'Для 1.7 уточните обработку отдельно'};
  const tariffs=catalogData.sections.vehicle_graphics.items;
  const rate=tariffs.find(r=>r.id===x.productId+'_'+x.dpi);
  if(!rate)return {error:'По 1.7 доступны Orajet 360 и 720 dpi, перфорация 720 dpi'};
- const area=Math.max(1,x.w*x.h*x.qty);
+ const area=x.w*x.h*x.qty;
  const lam=x.lamination==='none'?0:tariffs.find(r=>r.id==='auto_lam').price;
  const details=['Авто 1.7 · '+rate.name,'Расчётная площадь '+summaryNumber(area,4)+' м² (от 1 м²) × '+exactRub(rate.price)];
  if(lam)details.push('Ламинация · '+exactRub(lam)+'/м²');
  const works=autoWorkQuote(x,area);
  if(works.error)return works;
- return {price:area*(rate.price+lam)+works.price,details:[...details,...works.details]};
+ let price=area*(rate.price+lam)+works.price;
+ price+=minimumDelta(details,'печати на авто за 1 м²',rate.price,area*rate.price,group);
+ if(lam)price+=minimumDelta(details,'ламинации авто за 1 м²',lam,area*lam,group);
+ return {price,details:[...details,...works.details]};
 }
 function stickerPriceRows(sec){
  const off=sec.offset,rows=[];
@@ -1520,7 +1545,7 @@ function stickerNote(i,x,item){
      (tiers||[]).map(n=>'<option value="'+n+'" '+(x.qty===n?'selected':'')+'>'+n+' шт.</option>').join('');
  }
  const msg=x.mode==='digital'?'Раздел 3.7 · печать и бумага на каждый лист':x.mode==='offset'?'Прайс «Самоклей» · офсет от 500 шт.':x.auto?'Авто · 1.7. Минимум за каждую работу в цехе 4 000 ₽, на выезде 5 500 ₽':x.mode==='film'?'Плёнка · печать и обработка по площади':'Выберите один из трёх способов печати';
- note.textContent=item.error?msg:item.details.join(' · ');
+ note.textContent=item.error?msg:item.details.filter(s=>!isMinimumLine(s)).join(' · ');
 }
 
 function stickerSummary(item,x){
@@ -1999,7 +2024,7 @@ function parseDigitalLamination(t){
  if(roll||/ламинац|ламинир|ламин/.test(t))return matte?'roll_matte':'roll_gloss';
  return 'none';
 }
-function digitalPostCalc(x,opt){
+function digitalPostCalc(x,opt,group=null){
  const sec=digitalSection(),p=x.post||{},parts=[];let sale=0,cost=0;
  const add=(name,s,c)=>{if(s<=0)return;sale+=s;cost+=c==null?s/1.1:c;parts.push(name+' · '+money(s))};
  if(x.lamination&&x.lamination!=='none'){
@@ -2009,7 +2034,7 @@ function digitalPostCalc(x,opt){
      if(lam){
        const factor=opt.fmt==='A4'?0.5:1;
        const rawSale=lam.price*factor*opt.sheets,rawCost=lam.cost*factor*opt.sheets;
-       add(lam.name+' '+opt.fmt,rawSale,rawCost);addMinimumRecommendation(parts,'рулонной ламинации',min,rawSale);
+       add(lam.name+' '+opt.fmt,rawSale,rawCost);sale+=minimumDelta(parts,'рулонной ламинации',min,rawSale,group);
      }
    }else{
      const fmt=packetLamFormat(x,opt),lam=sec.lamination?.packet?.[x.lamination];
@@ -2020,7 +2045,7 @@ function digitalPostCalc(x,opt){
    }
  }
  if(p.cutPasses){const batches=Math.ceil(opt.sheets/250);add('Резка: '+p.cutPasses+' проход(а), '+batches+' пакет(а)',22*p.cutPasses*batches,20*p.cutPasses*batches)}
- if(p.bigs){const raw=2.2*p.bigs*x.qty;add('Биговка: '+p.bigs+' биг/изд.',raw,2*p.bigs*x.qty);addMinimumRecommendation(parts,'биговки',200,raw)}
+ if(p.bigs){const raw=2.2*p.bigs*x.qty;add('Биговка: '+p.bigs+' биг/изд.',raw,2*p.bigs*x.qty);sale+=minimumDelta(parts,'биговки',200,raw,group)}
  if(p.folds)add('Фальцовка: '+p.folds+' фальц/изд.',.33*p.folds*x.qty,.3*p.folds*x.qty);
  if(p.round)add('Скругление 4 углов',1*x.qty,1*x.qty);
  if(p.numbering)add('Нумерация',.66*x.qty,.66*x.qty);
@@ -2031,7 +2056,7 @@ function digitalPostCalc(x,opt){
  if(p.blockGlue)add('Склейка блоков: '+p.blockGlue,22*p.blockGlue,20*p.blockGlue);
  if(p.binding&&p.binding!=='none'){
    const map={A3:[110,100],A4:[66,60],A5:[33,30],A6:[22,20],hard_A4:[800,800/1.1],hard_A3:[1200,1200/1.1]};
-   const z=map[p.binding];if(z){let s=z[0]*x.qty,c=z[1]*x.qty;add('Переплёт '+p.binding.replace('hard_','твёрдый '),s,c);if(p.binding.startsWith('hard_'))addMinimumRecommendation(parts,'твёрдой обложки',3000,s)}
+   const z=map[p.binding];if(z){let s=z[0]*x.qty,c=z[1]*x.qty;add('Переплёт '+p.binding.replace('hard_','твёрдый '),s,c);if(p.binding.startsWith('hard_'))sale+=minimumDelta(parts,'твёрдой обложки',3000,s,group)}
  }
  if(p.tape)add('Скотч: '+p.tape,15*p.tape,15*p.tape);
  return {sale,cost,parts};
@@ -2057,6 +2082,7 @@ function parseProductQuantity(t){
 }
 function signTechnologyFromText(t){
  if(hasUv(t))return 'uv_standard';
+ if(/(?:оракал|oracal).*нарезк|нарезк.*(?:оракал|oracal)|таблич[а-яё]*\s+с\s+нарезк/.test(t))return 'film_oracal_applique';
  if(/1440\s*(?:dpi|дпи)/.test(t))return 'film_1440';
  if(/360\s*(?:dpi|дпи)/.test(t))return 'film_360';
  if(/720\s*(?:dpi|дпи)/.test(t)&&/ламин|лам\.?/.test(t))return 'film_720_lam';
@@ -2146,6 +2172,13 @@ function installationMeasure(x,service){
  if(service?.unit==='м2')return x.w&&x.h?x.w*x.h*x.qty:Number(x.area||0);
  if(service?.unit==='п.м.')return (x.meters||(x.w&&x.h?2*(x.w+x.h):0))*x.qty;
  return x.qty||1;
+}
+function visitMinimum(){
+ return Number(installationSection().mounting?.find(s=>/^Минимальный монтаж/.test(s.name))?.price||5500);
+}
+function installationMinimum(service){
+ if(!service||service.price===0||/^Минимальный монтаж/.test(service.name))return 0;
+ return visitMinimum();
 }
 function installationCalc(x){
  const service=installationService(x.serviceKey);if(!service)return {error:'Выберите монтажную работу из прайса'};
@@ -2959,23 +2992,23 @@ function renderDetected(){
   if(x.error||x.type==='unknown')return '<div class="detected-card"><div class="detected-head"><div><b>'+sourceHtml+'</b><div class="chips"><span class="chip warn">Не удалось определить материал или размер</span></div></div><button class="flagbtn" onclick="openDetectedError('+i+')">⚑ Ошибка</button></div></div>';
 
   if(x.type==='installation_work'){
-    const calc=installationCalc(x),service=installationService(x.serviceKey),percent=/20\s*%/.test(service?.pricing||'');
+    const service=installationService(x.serviceKey),percent=/20\s*%/.test(service?.pricing||'');
     const options='<option value="">Выберите работу</option>'+installationServices().map(s=>'<option value="'+s.key+'" '+(x.serviceKey===s.key?'selected':'')+'>'+s.name+' · '+(s.price!=null?money(s.price)+(s.unit?'/'+s.unit:''):s.pricing)+'</option>').join('');
-    return '<div class="detected-card"><div class="detected-head"><div><b>Монтажные работы</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips"><span class="chip '+(calc.error?'warn':'auto')+'">'+(calc.error||money(calc.sale))+'</span></div><div class="post"><div class="field"><label>Работа по прайсу</label><select onchange="installationServiceChange('+i+',this.value)">'+options+'</select></div><div class="field"><label>'+(percent?'Стоимость изделий, ₽':'Объём работ, '+(service?.unit||'шт.'))+'</label><input type="number" min="0" step="0.01" value="'+(percent?x.baseValue:x.measure)+'" onchange="detected['+i+'].'+(percent?'baseValue':'measure')+'=+this.value;renderDetected()"></div><label class="check"><input type="checkbox" '+(x.night?'checked':'')+' onchange="detected['+i+'].night=this.checked;renderDetected()"> Ночной монтаж ×2</label><label class="check"><input type="checkbox" '+(x.specialEquipment?'checked':'')+' onchange="detected['+i+'].specialEquipment=this.checked;renderDetected()"> Со спецтехникой +10%</label></div></div>';
+    return '<div class="detected-card"><div class="detected-head"><div><b>Монтажные работы</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="post"><div class="field"><label>Работа по прайсу</label><select onchange="installationServiceChange('+i+',this.value)">'+options+'</select></div><div class="field"><label>'+(percent?'Стоимость изделий, ₽':'Объём работ, '+(service?.unit||'шт.'))+'</label><input type="number" min="0" step="0.01" value="'+(percent?x.baseValue:x.measure)+'" onchange="detected['+i+'].'+(percent?'baseValue':'measure')+'=+this.value;renderDetected()"></div><label class="check"><input type="checkbox" '+(x.night?'checked':'')+' onchange="detected['+i+'].night=this.checked;renderDetected()"> Ночной монтаж ×2</label><label class="check"><input type="checkbox" '+(x.specialEquipment?'checked':'')+' onchange="detected['+i+'].specialEquipment=this.checked;renderDetected()"> Со спецтехникой +10%</label></div></div>';
   }
 
   if(x.type==='film_work'){
-    const work=filmWorkCalculation(x),title=[x.filmRemove?'Демонтаж плёнки':'',x.filmMount?'Монтаж плёнки':''].filter(Boolean).join(' + ')||'Работы с плёнкой';
-    const warning=x.invalidReason||(!work?'Не найден тариф работ с плёнкой':'');
+    const warning=x.invalidReason||(!filmWorkCalculation(x)?'Не найден тариф работ с плёнкой':'');
+    const title=[x.filmRemove?'Демонтаж плёнки':'',x.filmMount?'Монтаж плёнки':''].filter(Boolean).join(' + ')||'Работы с плёнкой';
     const sizes=x.sizes?detectedSizesUI(x):'<div class="chips"><span class="chip">'+summarySize(x)+'</span><span class="chip">'+x.qty+' шт.</span><span class="chip">'+detectedArea(x).toFixed(4)+' м²</span></div>';
-    return '<div class="detected-card"><div class="detected-head"><div><b>'+title+'</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div>'+sizes+'<div class="chips">'+(warning?'<span class="chip warn">'+warning+'</span>':'<span class="chip auto">'+money(work.sale)+'</span>')+'</div><div class="post">'+filmWorkUI(i,x)+'</div></div>';
+    return '<div class="detected-card"><div class="detected-head"><div><b>'+title+'</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div>'+sizes+(warning?'<div class="chip warn">'+quoteHtml(warning)+'</div>':'')+'<div class="post">'+filmWorkUI(i,x)+'</div></div>';
   }
 
   if(x.type==='frame_make'){
-    const frame=frameTariff(x.frameName),opts=(installationSection().frames||[]).map(z=>'<option value="'+z.name.replace(/"/g,'&quot;')+'" '+(x.frameName===z.name?'selected':'')+'>'+z.name+' · '+money(z.price)+'/п.м.</option>').join('');
-    const perimeter=2*(x.w+x.h)*x.qty,raw=perimeter*Number(frame?.price||0);
-    let chips='<span class="chip">'+Math.round(x.wmm)+'×'+Math.round(x.hmm)+' мм</span><span class="chip">'+perimeter.toFixed(2)+' п.м.</span><span class="chip auto">'+money(raw)+'</span>';
-    if(frame?.minimum&&raw<frame.minimum)chips+='<span class="chip warn">рек. минимум '+money(frame.minimum)+'</span>';
+    const opts=(installationSection().frames||[]).map(z=>'<option value="'+z.name.replace(/"/g,'&quot;')+'" '+(x.frameName===z.name?'selected':'')+'>'+z.name+' · '+money(z.price)+'/п.м.</option>').join('');
+    const perimeter=2*(x.w+x.h)*x.qty;
+    let chips='<span class="chip">'+Math.round(x.wmm)+'×'+Math.round(x.hmm)+' мм</span><span class="chip">'+perimeter.toFixed(2)+' п.м.</span>';
+
     return '<div class="detected-card"><div class="detected-head"><div><b>Изготовление рамы</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post"><div class="field"><label>Тип рамы</label><select onchange="detected['+i+'].frameName=this.value;renderDetected()">'+opts+'</select></div></div></div>';
   }
   if(x.type==='banner_on_timber'){
@@ -2993,7 +3026,7 @@ function renderDetected(){
     const perItem=x.printSheetsPerItem||Math.ceil((x.pages||0)/brochurePagesPerA3(x.format));
     let chips='<span class="chip">'+x.qty+' шт.</span><span class="chip">'+x.format+'</span><span class="chip">'+x.pages+' стр.</span><span class="chip">'+x.color+'</span><span class="chip">блок '+x.density+' гр.</span>';
     if(x.coverDensity)chips+='<span class="chip">обложка '+x.coverDensity+' гр.</span>';
-    if(!calc.error)chips+='<span class="chip auto">'+perItem+' листа A3 / экз.</span>'+(calc.scoreSheets?'<span class="chip auto">биговка '+calc.scoreSheets+' лист.</span>':'')+(calc.lamSheets?'<span class="chip auto">ламинация '+calc.lamSheets+' лист.</span>':'')+'<span class="chip auto">'+money(calc.sale)+'</span>';
+    if(!calc.error)chips+='<span class="chip auto">'+perItem+' листа A3 / экз.</span>'+(calc.scoreSheets?'<span class="chip auto">биговка '+calc.scoreSheets+' лист.</span>':'')+(calc.lamSheets?'<span class="chip auto">ламинация '+calc.lamSheets+' лист.</span>':'');
     if(x.invalidReason)chips+='<span class="chip warn">'+x.invalidReason+'</span>';
     const title=(x.productKind||'Каталог / брошюра')+' на скобах';
     return '<div class="detected-card"><div class="detected-head"><div><b>'+title+'</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips">'+chips+'</div><div class="post">'+
@@ -3044,18 +3077,15 @@ function renderDetected(){
       '</div>'+(x.mode==='digital'&&digital?'<div class="note">Цифровой прайс печати: '+money(digital.total)+'</div>':'')+'</div>';
   }
   if(x.type==='mug'){
-    const unit=simpleTierUnit(mugsSection().tiers,x.qty),raw=(unit||0)*x.qty,min=Number(mugsSection().minimum_order_rub||0);
-    return '<div class="detected-card"><div class="detected-head"><div><b>Кружка с фото / сублимация</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips"><span class="chip">'+x.qty+' шт.</span><span class="chip auto">'+(unit?money(unit)+'/шт. · '+money(raw)+(min&&raw<min?' · рек. минимум '+money(min):''):'нет тарифа')+'</span></div></div>';
+    const unit=simpleTierUnit(mugsSection().tiers,x.qty);
+    return '<div class="detected-card"><div class="detected-head"><div><b>Кружка с фото / сублимация</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips"><span class="chip">'+x.qty+' шт.</span><span class="chip auto">'+(unit?money(unit)+'/шт.':'нет тарифа')+'</span></div></div>';
   }
   if(x.type==='badge_round'){
-    const unit=simpleTierUnit(badgesSection().tiers,x.qty),raw=(unit||0)*x.qty,min=Number(badgesSection().minimum_order_rub||0);
-    return '<div class="detected-card"><div class="detected-head"><div><b>Значки</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips"><span class="chip">'+x.qty+' шт.</span><span class="chip">Ø '+(badgesSection().badge_mm||55)+' мм</span><span class="chip auto">'+(unit?money(unit)+'/шт. · '+money(raw)+(min&&raw<min?' · рек. минимум '+money(min):''):'нет тарифа')+'</span></div></div>';
+    const unit=simpleTierUnit(badgesSection().tiers,x.qty);
+    return '<div class="detected-card"><div class="detected-head"><div><b>Значки</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips"><span class="chip">'+x.qty+' шт.</span><span class="chip">Ø '+(badgesSection().badge_mm||55)+' мм</span><span class="chip auto">'+(unit?money(unit)+'/шт.':'нет тарифа')+'</span></div></div>';
   }
   if(x.type==='frame_mount'){
-    const rate=Number((installationSection().mounting||[]).find(z=>/рамной конструкции из профтрубы/i.test(z.name||''))?.price||220);
-    const minimum=Number((installationSection().mounting||[]).find(z=>/Минимальный монтаж\/демонтаж/i.test(z.name||''))?.price||5000);
-    const raw=x.area*rate*x.qty;
-    return '<div class="detected-card"><div class="detected-head"><div><b>Монтаж рамной конструкции из профтрубы</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips"><span class="chip">'+Math.round(x.wmm)+'×'+Math.round(x.hmm)+' мм</span><span class="chip">'+x.area.toFixed(2)+' м²</span><span class="chip auto">'+money(raw)+(minimum&&raw<minimum?' · рек. минимум '+money(minimum):'')+'</span></div></div>';
+    return '<div class="detected-card"><div class="detected-head"><div><b>Монтаж рамной конструкции из профтрубы</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div><div class="chips"><span class="chip">'+Math.round(x.wmm)+'×'+Math.round(x.hmm)+' мм</span><span class="chip">'+x.area.toFixed(2)+' м²</span></div></div>';
   }
 
 
@@ -3262,7 +3292,7 @@ function renderDetected(){
   let post=wideUI(i,x);
   if(x.type==='film')post+='<div class="post">'+filmWorkUI(i,x)+'</div>';
   return '<div class="detected-card"><div class="detected-head"><div><b>'+name+'</b><small style="display:block">Распознано из: '+sourceHtml+'</small></div><button class="btn primary" onclick="addDetected('+i+')">Добавить</button></div>'+(x.sizes?detectedSizesUI(x):'')+'<div class="chips">'+chips+'</div>'+post+'</div>';
- }).map((html,i)=>html.replace('<button class="btn primary" onclick="addDetected(',errorFlag(i)+'<span class="live-price" id="quote-'+i+'"></span><button id="add-'+i+'" class="btn primary" onclick="addDetected(')).join('');
+ }).map((html,i)=>html.replace('</button></div>','</button></div><div class="minimum-note" role="status" id="minimum-'+i+'"></div>').replace('<button class="btn primary" onclick="addDetected(',errorFlag(i)+'<span class="live-price" id="quote-'+i+'"></span><button id="add-'+i+'" class="btn primary" onclick="addDetected(')).join('');
  detected.forEach((x,i)=>{if(x.type==='sign_plate'||x.type==='pockets')refreshPlate(i);else updateQuote(i)});
 }
 for(const type of ['input','change'])document.getElementById('detected').addEventListener(type,event=>{
@@ -3301,9 +3331,10 @@ function signExtras(x,base,area){
    if(op.id==='wrapped_background'){price+=base*.1;details.push('Заворот фона · 10% от основы — '+exactRub(base*.1));continue}
    const units=op.unit==='м2'?area:g.count*x.qty;
    if(!(units>0)||op.unit==='шт'&&!Number.isInteger(g.count))return {error:op.name+' · укажите количество на изделие'};
-   const total=Math.max(units*op.price,(op.minEach||0)*x.qty);
+   const raw=units*op.price;
+   const total=raw+minimumDelta(details,'«'+op.name+'» за изделие',op.minEach,raw/x.qty)*x.qty;
    price+=total;
-   details.push(op.name+' · '+summaryNumber(units,4)+' '+op.unit+' × '+exactRub(op.price)+' = '+exactRub(total)+(total>units*op.price?' · применён минимум за изделие':''));
+   details.push(op.name+' · '+summaryNumber(units,4)+' '+op.unit+' × '+exactRub(op.price)+' = '+exactRub(raw));
  }
  return {details,price};
 }
@@ -3329,7 +3360,7 @@ function duplicationExtras(x,lay){
 function hasDigitalPost(x){
  return !!(x.lamination&&x.lamination!=='none'||Object.values(x.post||{}).some(v=>v&&v!=='none'));
 }
-function liveQuote(x){
+function liveQuote(x,group=null){
  if(!x||x.error||x.type==='unknown')return {error:x?.error||'Уточните описание'};
  if(x.invalidReason)return {error:x.invalidReason};
  if(x.auto&&x.sizes&&(x.filmMount||x.filmRemove)){
@@ -3339,6 +3370,7 @@ function liveQuote(x){
    if(work.error)return work;
    return {...print,price:print.price+work.price,details:[...print.details,...work.details],parsed:JSON.stringify(x)};
  }
+ if(x.sizes)group=new Map();
  const parts=[];
  let error='';
  for(const part of x.sizes?x.sizes.map(s=>({...x,...s,sizes:undefined})):[x]){
@@ -3353,14 +3385,18 @@ function liveQuote(x){
      if(part.type==='poly'&&part.technology!=='digital'&&part.technology&&hasDigitalPost(part))return {error:'Для офсета уточните обработку отдельно. Проверьте параметры цифровой печати.'};
    }
    const before=parts.length;
-   calculatePart(part,parts,msg=>{error=msg},()=>{});
+   calculatePart(part,parts,msg=>{error=msg},()=>{},group);
    if(error||parts.length!==before+1)return {error:error||'Проверьте параметры позиции'};
  }
  if(!parts.length||parts.some(p=>!Number.isFinite(p.price)||p.price<0))return {error:'Нет подтверждённой суммы'};
  if(!x.sizes)return parts[0];
- return {name:x.type==='sticker'?'Наклейки · '+stickerModes[x.mode]+' · '+parts.length+' размера':parts[0].name,cost:parts.reduce((sum,p)=>sum+p.cost,0),price:parts.reduce((sum,p)=>sum+p.price,0),
+ const item={name:x.type==='sticker'?'Наклейки · '+stickerModes[x.mode]+' · '+parts.length+' размера':parts[0].name,cost:parts.reduce((sum,p)=>sum+p.cost,0),price:parts.reduce((sum,p)=>sum+p.price,0),
    costKnown:parts.every(p=>p.costKnown!==false),source:x.source,parsed:JSON.stringify(x),
    details:parts.flatMap((p,j)=>[summarySize(x.sizes[j])+' · '+x.sizes[j].qty+' шт. — '+money(p.price),...p.details])};
+ applyGroupMinimums(item,group);
+ if(x.type==='sticker'&&x.mode==='digital'&&x.cut!=='contour')
+   item.price+=minimumDelta(item.details,'цифрового заказа',digitalSection().minimum_order_rub,item.price);
+ return item;
 }
 const addedRows=new WeakMap();
 function addDetected(i){
@@ -3378,9 +3414,11 @@ function updateQuote(i){
  const box=document.getElementById('quote-'+i),x=detected[i];
  if(!box||!x)return;
  const item=liveQuote(x);
+ const notice=document.getElementById('minimum-'+i);
+ if(notice)notice.textContent=item.error?'':item.details.filter(isMinimumLine).join('\n');
  if(x.type==='plot'||x.type==='vehicleWork'){
    const hint=document.getElementById('plot-note-'+i);
-   if(hint)hint.textContent=item.error?(x.type==='plot'?'Раздел 2.3 · ширина до 1 150 мм, возможен поворот':'Раздел 1.7 · минимум за каждую работу 4 000 ₽ в цехе, 5 500 ₽ на выезде'):item.details.join(' · ');
+   if(hint)hint.textContent=item.error?(x.type==='plot'?'Раздел 2.3 · ширина до 1 150 мм, возможен поворот':'Раздел 1.7 · минимум за каждую работу 4 000 ₽ в цехе, 5 500 ₽ на выезде'):item.details.filter(s=>!isMinimumLine(s)).join(' · ');
  }
  if(Object.hasOwn(printTitles,x.type)){
    const hint=document.getElementById('print-note-'+i);
@@ -3402,9 +3440,9 @@ function updateQuote(i){
  box.textContent=item.error||money(item.price);
  box.dataset.error=item.error?'yes':'no';
 }
-function calculatePart(x,autoItems,alert,renderAuto){
+function calculatePart(x,autoItems,alert,renderAuto,group){
  if(['sticker','thermal','plot','vehicleWork'].includes(x.type)){
-   const item=x.type==='vehicleWork'?vehicleWorkOnlyQuote(x):x.type==='plot'?plotQuote(x):x.type==='thermal'?thermalQuote(x):stickerQuote(x);
+   const item=x.type==='vehicleWork'?vehicleWorkOnlyQuote(x):x.type==='plot'?plotQuote(x):x.type==='thermal'?thermalQuote(x):stickerQuote(x,group);
    if(item.error){alert(item.error);return}
    autoItems.push(item);renderAuto();return;
  }
@@ -3419,9 +3457,8 @@ function calculatePart(x,autoItems,alert,renderAuto){
    name=calc.service.name;price=calc.sale;
    details.push(calc.percent?'20% от стоимости изделий '+money(calc.measure)+' — '+money(calc.raw):calc.measure.toLocaleString('ru-RU')+' '+(calc.service.unit||'шт.')+' × '+money(calc.rate)+' — '+money(calc.raw));
    if(x.night)details.push('ночной монтаж ×2');if(x.specialEquipment)details.push('монтаж со спецтехникой +10% · аренда техники отдельно');
-   if(calc.service.minimum_note)details.push(calc.service.minimum_note);
-   const minimum=Number(calc.service.minimum||calc.service.minimum_mounting||(calc.percent||calc.rate===0?0:installationSection().mounting?.find(s=>/^Минимальный монтаж/.test(s.name))?.price)||0);
-   addMinimumRecommendation(details,'монтажа/демонтажа',minimum,price);
+   const minimum=installationMinimum(calc.service);
+   price+=minimumDelta(details,'выезда на монтаж или демонтаж',minimum,price,group);
    autoItems.push({name,price,cost:0,costKnown:false,details,source:x.source,parsed:JSON.stringify(x)});renderAuto();return;
  }
  const hasFilmWork=(x.type==='film'||x.type==='film_work')&&(x.filmMount||x.filmRemove);
@@ -3432,8 +3469,8 @@ function calculatePart(x,autoItems,alert,renderAuto){
    item.price+=work.sale;item.cost+=work.cost;
    if(!work.costKnown)item.costKnown=false;
    item.details.push(...work.parts);
-   const minimum=Number((installationSection().mounting||[]).find(z=>/^Минимальный монтаж\/демонтаж/i.test(z.name||''))?.price||0);
-   addMinimumRecommendation(item.details,'монтажа/демонтажа',minimum,work.sale);
+   const minimum=visitMinimum();
+   item.price+=minimumDelta(item.details,'выезда на монтаж или демонтаж',minimum,work.sale,group);
    return item;
  };
  if(x.type==='film_work'){
@@ -3445,7 +3482,7 @@ function calculatePart(x,autoItems,alert,renderAuto){
   if(x.type==='frame_make'){
    const frame=frameTariff(x.frameName);if(!frame){alert('Не найден тариф изготовления рамы.');return}
    const perimeter=2*(x.w+x.h)*x.qty;price=perimeter*Number(frame.price||0);cost=0;name=x.frameName+' · '+Math.round(x.wmm)+'×'+Math.round(x.hmm)+' мм';
-   details.push(perimeter.toFixed(2)+' п.м. × '+money(frame.price)+'/п.м. — '+money(price));if(frame.minimum&&price<frame.minimum)details.push('Рекомендуемый минимум изготовления рамы: '+money(frame.minimum)+' · автоматически не применяется');
+   details.push(perimeter.toFixed(2)+' п.м. × '+money(frame.price)+'/п.м. — '+money(price));price+=minimumDelta(details,'изготовления рамы',frame.minimum,price);
    autoItems.push({name,cost,price,costKnown:false,details,source:x.source,parsed:JSON.stringify(x)});renderAuto();return;
  }
  if(x.type==='banner_on_timber'){
@@ -3455,7 +3492,7 @@ function calculatePart(x,autoItems,alert,renderAuto){
    if(lay.overflow>0){const wasteArea=lay.overflow*x.qty,materialCost=Number(prod.material_cost_per_m2||0),wasteCost=wasteArea*materialCost;printCost+=wasteCost;details.push('перерасход ткани: '+wasteArea.toFixed(2)+' м² × '+money(materialCost)+' — '+money(wasteCost))}
    const perimeter=2*(x.frameW+x.frameH)*x.qty,frameSale=perimeter*Number(frame.price||0),tensionSale=perimeter*Number(tension.price||0);
    price=printSale+frameSale+tensionSale;cost=printCost;name='Баннер на бруске · '+prod.name+' · '+Math.round(x.frameWmm)+'×'+Math.round(x.frameHmm)+' мм';
-   details.unshift('баннер: '+Math.round(x.bannerWmm)+'×'+Math.round(x.bannerHmm)+' мм · на 50 мм больше с каждой стороны','печать '+bannerArea.toFixed(2)+' м² × '+money(rate)+'/м² — '+money(printSale),x.frameName+': '+perimeter.toFixed(2)+' п.м. × '+money(frame.price)+' — '+money(frameSale),'натяжка баннера: '+perimeter.toFixed(2)+' п.м. × '+money(tension.price)+' — '+money(tensionSale));addMinimumRecommendation(details,'печати баннера',wideFormatSection().minimums_rub?.banner||199,printSale);addMinimumRecommendation(details,'рамы',frame.minimum||0,frameSale);
+   details.unshift('баннер: '+Math.round(x.bannerWmm)+'×'+Math.round(x.bannerHmm)+' мм · на 50 мм больше с каждой стороны','печать '+bannerArea.toFixed(2)+' м² × '+money(rate)+'/м² — '+money(printSale),x.frameName+': '+perimeter.toFixed(2)+' п.м. × '+money(frame.price)+' — '+money(frameSale),'натяжка баннера: '+perimeter.toFixed(2)+' п.м. × '+money(tension.price)+' — '+money(tensionSale));price+=minimumDelta(details,'печати баннера',wideFormatSection().minimums_rub?.banner||199,printSale,group);price+=minimumDelta(details,'рамы',frame.minimum||0,frameSale,group);
    autoItems.push({name,cost,price,costKnown:false,details,source:x.source,parsed:JSON.stringify(x)});renderAuto();return;
  }
  if(x.type==='brochure'){
@@ -3469,11 +3506,11 @@ function calculatePart(x,autoItems,alert,renderAuto){
      details.push('внутренний блок '+x.density+' г/м²: '+calc.bodySheets+' лист. — '+money((digitalSection().paper_addons_irku?.SRA3?.[String(x.density)]?.sale||0)*calc.bodySheets),
        'обложка '+x.coverDensity+' г/м²: '+calc.coverSheets+' лист. — '+money((digitalSection().paper_addons_irku?.SRA3?.[String(x.coverDensity)]?.sale||0)*calc.coverSheets));
    }else details.push('бумага '+x.density+' г/м² — '+money(calc.paperSale));
-   if(calc.scoreSheets){details.push('биговка: '+calc.scoreSheets+' лист. × '+money(2.2)+' — '+money(calc.scoreSale));addMinimumRecommendation(details,'биговки',200,calc.scoreSale)}
+   if(calc.scoreSheets){details.push('биговка: '+calc.scoreSheets+' лист. × '+money(2.2)+' — '+money(calc.scoreSale));price+=minimumDelta(details,'биговки',200,calc.scoreSale,group)}
    if(calc.folds)details.push('фальцовка: '+calc.folds+' лист. × '+money(0.33)+' — '+money(calc.foldSale));
-   if(calc.lamSheets){details.push((calc.lamName||'Рулонная ламинация')+': '+calc.lamSheets+' лист. × '+money(calc.lamSale/calc.lamSheets)+' — '+money(calc.lamSale));addMinimumRecommendation(details,'рулонной ламинации',digitalSection().lamination?.roll_A3_two_sides?.minimum_order_rub||300,calc.lamSale)}
+   if(calc.lamSheets){details.push((calc.lamName||'Рулонная ламинация')+': '+calc.lamSheets+' лист. × '+money(calc.lamSale/calc.lamSheets)+' — '+money(calc.lamSale));price+=minimumDelta(details,'рулонной ламинации',digitalSection().lamination?.roll_A3_two_sides?.minimum_order_rub||300,calc.lamSale,group)}
    details.push('скобы: '+calc.staples+' × '+money(2.2)+' — '+money(calc.stapleSale));
-   addMinimumRecommendation(details,'цифрового заказа',digitalSection().minimum_order_rub||100,price);
+   price+=minimumDelta(details,'цифрового заказа',digitalSection().minimum_order_rub||100,price,group);
    autoItems.push({name,cost,price,details,source:x.source,parsed:JSON.stringify(x)});renderAuto();return;
  }
 
@@ -3484,7 +3521,8 @@ function calculatePart(x,autoItems,alert,renderAuto){
    const lay=uvDtfLayout(x.wmm,x.hmm,x.qty);if(!lay){alert('Размер не помещается в печатное поле УФ-ДТФ 280 мм.');return}
    const sec=uvDtfSection(),minLen=Number(sec?.print?.minimum_length_m||0.5),bill=Math.max(minLen,lay.length),rate=uvDtfRate(bill);
    if(!rate){alert('Не найден тариф УФ-ДТФ.');return}
-   const rawPrint=bill*rate,minOrder=Number(sec?.print?.minimum_order_rub||850),printSale=Math.max(minOrder,rawPrint);
+   const rawPrint=bill*rate,minOrder=Number(sec?.print?.minimum_order_rub||850);
+   const printSale=rawPrint+minimumDelta(details,'печати УФ-ДТФ',minOrder,rawPrint);
    let cutPercent=0,cutLabel='';
    if(x.cutMode==='piece'){cutPercent=30;cutLabel='поштучная резка'}
    if(x.cutMode==='A5'){cutPercent=20;cutLabel='резка на формат A5'}
@@ -3494,7 +3532,6 @@ function calculatePart(x,autoItems,alert,renderAuto){
    details.push('раскладка: '+lay.up+' шт. по ширине 280 мм · фактический метраж '+lay.length.toFixed(2)+' пог. м');
    if(lay.length<minLen)details.push('минимальная длина печати: '+minLen.toFixed(2)+' пог. м');
    details.push('печать: '+bill.toFixed(2)+' пог. м × '+money(rate)+'/пог. м — '+money(rawPrint));
-   if(printSale>rawPrint)details.push('минимальная стоимость заказа УФ-ДТФ — '+money(printSale));
    if(cutSale)details.push(cutLabel+': +'+cutPercent+'% — '+money(cutSale));
    autoItems.push({name,cost,price,costKnown:false,details,source:x.source,parsed:JSON.stringify(x)});renderAuto();return;
  }
@@ -3526,19 +3563,19 @@ function calculatePart(x,autoItems,alert,renderAuto){
  }
  if(x.type==='mug'){
    const unit=simpleTierUnit(mugsSection().tiers,x.qty);if(unit==null){alert('Для этого тиража кружек нет тарифа.');return}
-   const raw=unit*x.qty;price=raw;cost=0;name='Кружка с фото · сублимация · '+x.qty+' шт.';details.push(x.qty+' шт. × '+money(unit)+' — '+money(raw));addMinimumRecommendation(details,'заказа кружек',mugsSection().minimum_order_rub,raw);
+   const raw=unit*x.qty;price=raw;cost=0;name='Кружка с фото · сублимация · '+x.qty+' шт.';details.push(x.qty+' шт. × '+money(unit)+' — '+money(raw));price+=minimumDelta(details,'заказа кружек',mugsSection().minimum_order_rub,raw,group);
    autoItems.push({name,cost,price,costKnown:false,details,source:x.source,parsed:JSON.stringify(x)});renderAuto();return;
  }
  if(x.type==='badge_round'){
    const unit=simpleTierUnit(badgesSection().tiers,x.qty);if(unit==null){alert('Для этого тиража значков нет тарифа.');return}
-   const raw=unit*x.qty;price=raw;cost=0;name='Значки Ø '+(badgesSection().badge_mm||55)+' мм · '+x.qty+' шт.';details.push(x.qty+' шт. × '+money(unit)+' — '+money(raw));addMinimumRecommendation(details,'заказа значков',badgesSection().minimum_order_rub,raw);
+   const raw=unit*x.qty;price=raw;cost=0;name='Значки Ø '+(badgesSection().badge_mm||55)+' мм · '+x.qty+' шт.';details.push(x.qty+' шт. × '+money(unit)+' — '+money(raw));price+=minimumDelta(details,'заказа значков',badgesSection().minimum_order_rub,raw,group);
    autoItems.push({name,cost,price,costKnown:false,details,source:x.source,parsed:JSON.stringify(x)});renderAuto();return;
  }
  if(x.type==='frame_mount'){
    if(x.invalidReason){alert(x.invalidReason);return}
    const rate=Number((installationSection().mounting||[]).find(z=>/рамной конструкции из профтрубы/i.test(z.name||''))?.price||220);
-   const minimum=Number((installationSection().mounting||[]).find(z=>/Минимальный монтаж\/демонтаж/i.test(z.name||''))?.price||5000);
-   const area=x.area*x.qty,raw=area*rate;price=raw;cost=0;name='Монтаж рамной конструкции из профтрубы';details.push(area.toFixed(2)+' м² × '+money(rate)+'/м² — '+money(raw));addMinimumRecommendation(details,'монтажа',minimum,raw);
+   const minimum=installationMinimum(installationSection().mounting.find(z=>/рамной конструкции из профтрубы/i.test(z.name||'')));
+   const area=x.area*x.qty,raw=area*rate;price=raw;cost=0;name='Монтаж рамной конструкции из профтрубы';details.push(area.toFixed(2)+' м² × '+money(rate)+'/м² — '+money(raw));price+=minimumDelta(details,'монтажа',minimum,raw,group);
    autoItems.push({name,cost,price,costKnown:false,details,source:x.source,parsed:JSON.stringify(x)});renderAuto();return;
  }
 
@@ -3670,7 +3707,7 @@ function calculatePart(x,autoItems,alert,renderAuto){
    }else unit=apparelTierPrice(apparelSection()?.sublimation?.application?.[fmt],x.qty);
    if(unit==null){alert('Для выбранного формата/тиража нет цены нанесения.');return}
    const raw=unit*x.qty,min=Number(apparelSection()?.minimum_order_rub||0);
-   price=raw;cost=0;addMinimumRecommendation(details,'нанесения',min,raw);
+   price=raw;cost=0;price+=minimumDelta(details,'нанесения',min,raw,group);
    name=(x.method==='flex'?'Флекс 1 цвет · резка + термоперенос':'Сублимация')+' · '+fmt;
    details.push('размер '+Math.round(x.wmm)+'×'+Math.round(x.hmm)+' мм → тариф '+fmt);
    if(rateNote)details.push(rateNote);
@@ -3687,7 +3724,7 @@ function calculatePart(x,autoItems,alert,renderAuto){
    const raw=x.meters*Number(r.price),sale=raw;
    price=sale;cost=0;name='Лазерная резка · '+x.material;
    details.push(x.meters.toFixed(2)+' п.м. × '+money(r.price)+'/п.м. — '+money(raw));
-   addMinimumRecommendation(details,'лазерной резки',laserSection().minimum_order_rub||500,raw);
+   price+=minimumDelta(details,'лазерной резки',laserSection().minimum_order_rub||500,raw,group);
    autoItems.push({name,cost,price,costKnown:false,details,source:x.source,parsed:JSON.stringify(x)});renderAuto();return;
  }
 
@@ -3697,7 +3734,7 @@ function calculatePart(x,autoItems,alert,renderAuto){
    const r=millingRate(x.material);if(!r){alert('Не найдена ставка фрезеровки для выбранного материала.');return}
    const raw=x.meters*Number(r.price);price=raw;cost=0;name='Фрезеровка · '+(x.materialProduct||x.material);
    details.push('фрезеровка: '+Number(x.meters).toFixed(2)+' п.м. × '+money(r.price)+'/п.м. — '+money(raw));
-   addMinimumRecommendation(details,'фрезеровки',millingSection().minimum_order_rub||500,raw);
+   price+=minimumDelta(details,'фрезеровки',millingSection().minimum_order_rub||500,raw,group);
    if(x.includeMaterial){
      const mi=millingMaterialSaleInfo(x);
      if(mi){price+=mi.sale;details.push('материал '+mi.name+': '+mi.area.toFixed(3)+' м² × '+money(mi.rate)+'/м² — '+money(mi.sale))}
@@ -3732,11 +3769,13 @@ function calculatePart(x,autoItems,alert,renderAuto){
      const key={film_360:'360',film_720:'720',film_720_lam:'720_lam',film_1440:'1440',film_oracal_bg:'oracal_bg',film_oracal_applique:'oracal_bg_applique',film_double_720_lam:'double_720_lam'}[x.technology];
      const rate=Number(p.prices?.[key]||0);if(!rate){alert('Для выбранного материала нет цены на эту технологию таблички.');return}
      const coeff=areaOne<0.1?2.5:areaOne<0.25?1.5:1;
-     const rawPerItem=techAreaOne*rate*coeff,perItem=rawPerItem;
+     const rawPerItem=techAreaOne*rate*coeff;
+     const perItem=rawPerItem+minimumDelta(details,'за одно изделие',signSection().minimum_item_rub||249,rawPerItem);
      baseSale=perItem*x.qty;
-     addMinimumRecommendation(details,'за изделие',signSection().minimum_item_rub||249,rawPerItem);
-     addMinimumRecommendation(details,'заказа табличек',signSection().minimum_order_rub||990,baseSale);
-     baseLabel='табличка с плёнкой: '+totalArea.toFixed(3)+' м² × '+money(rate)+'/м²'+(coeff>1?' × коэф. '+coeff:'')+' — '+money(baseSale);
+     const applique=x.technology==='film_oracal_applique';
+     baseSale+=minimumDelta(details,applique?'табличек с нарезкой':'заказа табличек',
+       applique?signSection().contour_sign_minimum_order_rub:signSection().minimum_order_rub,baseSale);
+     baseLabel='табличка с плёнкой: '+totalArea.toFixed(3)+' м² × '+money(rate)+'/м²'+(coeff>1?' × коэф. '+coeff:'')+' — '+exactRub(rawPerItem*x.qty);
    }else if(String(x.technology).startsWith('uv_')){
      const p=uvProductForSign(x.material);if(!p){alert('Для выбранного материала нет цены УФ-печати.');return}
      const max=uvSection().max_size_mm||[1200,2300],fits=(x.wmm<=max[0]&&x.hmm<=max[1])||(x.wmm<=max[1]&&x.hmm<=max[0]);
@@ -3747,9 +3786,10 @@ function calculatePart(x,autoItems,alert,renderAuto){
      if(x.technology==='uv_cmyk')rate=Number(p.prices?.cmyk||0);
      if(x.technology==='uv_cmykwl')rate=Number(p.prices?.['cmyk+w+l']||0);
      if(!rate){alert('Для выбранного режима УФ-печати нет цены.');return}
-     baseSale=totalArea*rate;addMinimumRecommendation(details,'УФ-печати',uvSection().minimum_order_rub||1999,baseSale);
+     baseSale=totalArea*rate;
      baseLabel='УФ-печать: '+totalArea.toFixed(3)+' м² × '+money(rate)+'/м² — '+money(baseSale);
    }else{alert('Выберите способ печати таблички.');return}
+   if(x.technology.startsWith('uv_'))baseSale+=minimumDelta(details,'УФ-печати',uvSection().minimum_order_rub||1999,baseSale);
    price=baseSale;cost=0;name=(x.isStand?'Стенд · ':'Табличка · ')+x.material;
    details.push(baseLabel);
    if(x.millingMeters){
@@ -3758,7 +3798,7 @@ function calculatePart(x,autoItems,alert,renderAuto){
      if(!r){alert('Для таблички не удалось подобрать ставку фрезеровки. Выберите материал фрезеровки вручную.');return}
      const raw=x.millingMeters*Number(r.price),millSale=raw;
      price+=millSale;details.push('фрезеровка '+x.millingMeters+' п.м. × '+money(r.price)+'/п.м. — '+money(raw)+(x.millingAutoPerimeter?' · автоматически по периметру':''));
-     addMinimumRecommendation(details,'фрезеровки',millingSection().minimum_order_rub||500,raw);
+     price+=minimumDelta(details,'фрезеровки',millingSection().minimum_order_rub||500,raw,group);
    }
    const extra=signExtras(x,baseSale,totalArea);
    if(extra.error){alert(extra.error);return}
@@ -3794,7 +3834,8 @@ function calculatePart(x,autoItems,alert,renderAuto){
      details.push('цифровая печать '+x.color+(/\+[14]$/.test(x.color)?' · 2 стороны':' · 1 сторона'),opt.name+': '+opt.up+' шт./лист','печатных листов: '+opt.sheets,'материал: '+(x.paperKey||x.density+' гр.'),'печать + материал: '+money(opt.sale));
      if(x.folded)details.push('готовый '+(x.finishedFormat||'размер')+' в сгибе · разворот '+(x.format||summarySize(x)));
      const pp=digitalPostCalc(x,opt);price+=pp.sale;cost+=pp.cost;details.push(...pp.parts);
-     addMinimumRecommendation(details,'цифрового заказа',digitalSection().minimum_order_rub||100,price);if(opt.paperMinimum)addMinimumRecommendation(details,'материала',opt.paperMinimum,(opt.paper?.sale||0)*opt.sheets);
+     if(opt.paperMinimum)price+=minimumDelta(details,'материала',opt.paperMinimum,(opt.paper?.sale||0)*opt.sheets);
+     price+=minimumDelta(details,'цифрового заказа',digitalSection().minimum_order_rub||100,price);
    } else if(x.technology==='offset-custom'){
      const sheetFit=Math.max(1,Math.floor(297/x.wmm)*Math.floor(420/x.hmm),Math.floor(297/x.hmm)*Math.floor(420/x.wmm));
      const sheets=Math.ceil(x.qty/sheetFit);
@@ -3812,9 +3853,9 @@ function calculatePart(x,autoItems,alert,renderAuto){
  if(x.type==='poster'){
    const area=x.w*x.h*x.qty,per=2*(x.w+x.h),prod=wideProduct('poster'),rate=Number(prod?.prices?.[String(x.dpi)]||0),costRate=Number(prod?.costs_per_m2?.[String(x.dpi)]||0);
    if(!rate){alert(x.sheetAlternative?'Для цифровой печати укажите красочность (например, 4+0) или плотность бумаги в ТЗ. Для широкоформатной выберите dpi.':'Для постера '+x.dpi+' dpi нет подтверждённой цены в прайсе.');return}
-   name='Постер '+x.dpi+' dpi';const printSale=area*rate;price=printSale;cost=area*costRate;details.push('печать '+(x.contour?area.toFixed(4):area.toFixed(2))+' м² × '+money(rate)+'/м² — '+money(printSale));addMinimumRecommendation(details,'печати постера',wideFormatSection().minimums_rub?.poster||149,printSale);
+   name='Постер '+x.dpi+' dpi';const printSale=area*rate;price=printSale;cost=area*costRate;details.push('печать '+(x.contour?area.toFixed(4):area.toFixed(2))+' м² × '+money(rate)+'/м² — '+money(printSale));price+=minimumDelta(details,'печати постера',wideFormatSection().minimums_rub?.poster||149,printSale,group);
    const cut=widePost('cut_edge');if(x.edgeCut){cost+=per*Number(cut?.cost||20)*x.qty;price+=per*Number(cut?.price||22)*x.qty;details.push('резка в край '+(per*x.qty).toFixed(2)+' п.м. × '+money(Number(cut?.price||22))+'/п.м. — '+money(per*Number(cut?.price||22)*x.qty))}
-   if(x.laminate){const lam=wideLam(x),ls=area*Number(lam?.price||274);price+=ls;cost+=area*Number(lam?.cost||54.78);details.push('ламинация '+wideLam(x).name+' · '+area.toFixed(2)+' м² × '+money(Number(lam?.price||274))+'/м² — '+money(ls));addMinimumRecommendation(details,'ламинации',wideFormatSection().minimums_rub?.wide_lamination||199,ls)}
+   if(x.laminate){const lam=wideLam(x),ls=area*Number(lam?.price||274);price+=ls;cost+=area*Number(lam?.cost||54.78);details.push('ламинация '+wideLam(x).name+' · '+area.toFixed(2)+' м² × '+money(Number(lam?.price||274))+'/м² — '+money(ls));price+=minimumDelta(details,'ламинации',wideFormatSection().minimums_rub?.wide_lamination||199,ls,group)}
    autoItems.push({name,cost,price,details,source:x.source,parsed:JSON.stringify(x)});renderAuto();return;
  }
 
@@ -3836,8 +3877,8 @@ function calculatePart(x,autoItems,alert,renderAuto){
    const rawArea=x.w*x.h*x.qty,per=2*(x.w+x.h),prod=wideProduct(x.productId||'film_white');
    const uvRow=(uvSection().print_only||[]).find(z=>/CMYK без материала/i.test(z.name||'')),uvRate=Number(uvRow?.price_per_m2||1999);
    const printSale=rawArea*uvRate;
-   price=printSale;cost=0;name=(prod?.name||'Плёнка')+' · УФ CMYK';details.push('УФ CMYK без материала: '+rawArea.toFixed(4)+' м² × '+money(uvRate)+'/м² — '+money(printSale),'стоимость самой плёнки в УФ-разделе отдельно не задана');addMinimumRecommendation(details,'УФ-печати',uvSection().minimum_order_rub||1999,printSale);
-   if(x.contour){const plot=catalogData?.sections?.plotter_cut,work=(plot?.work||[]).find(z=>/Контурная резка наклеек/.test(z.name||''));const cs=rawArea*Number(work?.price||990);price+=cs;details.push('контурная резка — '+money(cs));addMinimumRecommendation(details,'контурной резки',work?.minimum||399,cs)}
+   price=printSale;cost=0;name=(prod?.name||'Плёнка')+' · УФ CMYK';details.push('УФ CMYK без материала: '+rawArea.toFixed(4)+' м² × '+money(uvRate)+'/м² — '+money(printSale),'стоимость самой плёнки в УФ-разделе отдельно не задана');price+=minimumDelta(details,'УФ-печати',uvSection().minimum_order_rub||1999,printSale,group);
+   if(x.contour){const plot=catalogData?.sections?.plotter_cut,work=(plot?.work||[]).find(z=>/Контурная резка наклеек/.test(z.name||''));const cs=rawArea*Number(work?.price||990);price+=cs;details.push('контурная резка — '+money(cs));price+=minimumDelta(details,'контурной резки',work?.minimum||399,cs,group)}
    else if(x.edgeCut){const cut=widePost('cut_edge'),cutLen=per*x.qty,cutRate=Number(cut?.price||22),cutSale=cutLen*cutRate;price+=cutSale;details.push('резка в край '+cutLen.toFixed(2)+' п.м. × '+money(cutRate)+'/п.м. — '+money(cutSale))}
    autoItems.push(withFilmWork({name,cost,price,costKnown:false,details,source:x.source,parsed:JSON.stringify(x)}));renderAuto();return;
  }
@@ -3855,11 +3896,12 @@ function calculatePart(x,autoItems,alert,renderAuto){
   const is3x6=(Math.abs(Math.min(x.w,x.h)-3)<0.01&&Math.abs(Math.max(x.w,x.h)-6)<0.01);
   if(is3x6&&prod.special_3x6){
     price=Number(prod.special_3x6.price)*x.qty;cost=Number(prod.special_3x6.cost||0)*x.qty;
+    price+=minimumDelta(details,'печати баннера',wideFormatSection().minimums_rub?.banner||199,price,group);
     details.push('стандартный баннер 3×6 × '+x.qty+' шт. — '+money(Number(prod.special_3x6.price)*x.qty));
   }else{
     const printSale=area*rate;
     price=printSale;cost=area*costRate;
-    details.push('печать '+area.toFixed(2)+' м² × '+money(rate)+'/м² — '+money(printSale));addMinimumRecommendation(details,'печати баннера',wideFormatSection().minimums_rub?.banner||199,printSale);
+    details.push('печать '+area.toFixed(2)+' м² × '+money(rate)+'/м² — '+money(printSale));price+=minimumDelta(details,'печати баннера',wideFormatSection().minimums_rub?.banner||199,printSale,group);
   }
   const lay=bannerLayout(x.w,x.h);
   if(!is3x6&&lay.overflow>0){
@@ -3893,9 +3935,9 @@ function calculatePart(x,autoItems,alert,renderAuto){
 
     const printSale=area*rate;
     price=printSale;cost=area*costRate;
-    details.push('печать '+area.toFixed(2)+' м² × '+money(rate)+'/м² — '+money(printSale));addMinimumRecommendation(details,'печати на плёнке',wideFormatSection().minimums_rub?.film||299,printSale);
-    if(lam!=='none'){const lp=wideLam(x),ls=area*Number(lp?.price||274);price+=ls;cost+=area*Number(lp?.cost||54.78);details.push('ламинация '+wideLam(x).name+' · '+area.toFixed(2)+' м² × '+money(Number(lp?.price||274))+'/м² — '+money(ls));addMinimumRecommendation(details,'ламинации',wideFormatSection().minimums_rub?.wide_lamination||199,ls)}
-    if(x.contour){const plot=catalogData?.sections?.plotter_cut,work=(plot?.work||[]).find(z=>/Контурная резка/.test(z.name||''));if(!work?.price){alert('Нет тарифа на контурную резку');return}const cs=area*work.price;price+=cs;details.push('контурная резка '+area.toFixed(4)+' м² × '+money(work.price)+'/м² — '+money(cs));addMinimumRecommendation(details,'контурной резки',work?.minimum||399,cs)}
+    details.push('печать '+area.toFixed(2)+' м² × '+money(rate)+'/м² — '+money(printSale));price+=minimumDelta(details,'печати на плёнке',wideFormatSection().minimums_rub?.film||299,printSale,group);
+    if(lam!=='none'){const lp=wideLam(x),ls=area*Number(lp?.price||274);price+=ls;cost+=area*Number(lp?.cost||54.78);details.push('ламинация '+wideLam(x).name+' · '+area.toFixed(2)+' м² × '+money(Number(lp?.price||274))+'/м² — '+money(ls));price+=minimumDelta(details,'ламинации',wideFormatSection().minimums_rub?.wide_lamination||199,ls,group)}
+    if(x.contour){const plot=catalogData?.sections?.plotter_cut,work=(plot?.work||[]).find(z=>/Контурная резка/.test(z.name||''));if(!work?.price){alert('Нет тарифа на контурную резку');return}const cs=area*work.price;price+=cs;details.push('контурная резка '+area.toFixed(4)+' м² × '+money(work.price)+'/м² — '+money(cs));price+=minimumDelta(details,'контурной резки',work?.minimum||399,cs,group)}
     else if(x.edgeCut){const cut=widePost('cut_edge'),cutLen=per*x.qty,cutRate=Number(cut?.price||22),cutSale=cutLen*cutRate;price+=cutSale;cost+=cutLen*Number(cut?.cost||20);details.push('резка в край '+cutLen.toFixed(2)+' п.м. × '+money(cutRate)+'/п.м. — '+money(cutSale))}
 
  }
@@ -4027,10 +4069,10 @@ function autoSummaryLabel(item){
 function quoteHtml(v){return String(v).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c])}
 function renderAuto(){
  if(calculatingGroup)return;
- document.getElementById('autoRows').innerHTML=autoItems.length?autoItems.map((x,i)=>'<tr><td><b>'+quoteHtml(x.name)+'</b><br>'+(x.signEstimate?'<button class="btn" onclick="reopenSign('+i+')">Смета и ТЗ</button>':'')+'<button class="flagbtn" onclick="openError('+i+')">⚑ Ошибка</button></td><td>'+x.details.map(quoteHtml).join('<br>')+'</td><td class="right">'+(x.costKnown===false?'—':money(x.cost))+'</td><td class="right">'+money(x.price)+'</td><td><button class="btn danger" onclick="removeAuto('+i+')">×</button></td></tr>').join(''):'<tr><td colspan="5" class="note">Пока нет позиций. Введите заказ обычным текстом выше.</td></tr>';
+ document.getElementById('autoRows').innerHTML=autoItems.length?autoItems.map((x,i)=>'<tr><td><b>'+quoteHtml(x.name)+'</b><br>'+(x.signEstimate?'<button class="btn" onclick="reopenSign('+i+')">Смета и ТЗ</button>':'')+'<button class="flagbtn" onclick="openError('+i+')">⚑ Ошибка</button></td><td>'+x.details.map(s=>isMinimumLine(s)?'<span class="minimum-detail">'+quoteHtml(s)+'</span>':quoteHtml(s)).join('<br>')+'</td><td class="right">'+(x.costKnown===false?'—':money(x.cost))+'</td><td class="right">'+money(x.price)+'</td><td><button class="btn danger" onclick="removeAuto('+i+')">×</button></td></tr>').join(''):'<tr><td colspan="5" class="note">Пока нет позиций. Введите заказ обычным текстом выше.</td></tr>';
  const summary=document.getElementById('autoSummaryItems');
  if(summary){
-   summary.innerHTML=autoItems.length?autoItems.map(x=>'<div class="summary-item"><span class="summary-item-name">'+quoteHtml(autoSummaryLabel(x))+'</span><span class="summary-item-price">— '+money(x.price)+'</span></div>').join(''):'<div class="summary-items-empty">Позиции появятся после добавления в расчёт.</div>';
+   summary.innerHTML=autoItems.length?autoItems.map(x=>'<div class="summary-item"><span class="summary-item-name">'+quoteHtml(autoSummaryLabel(x))+x.details.filter(isMinimumLine).map(s=>'<small class="minimum-detail" style="display:block">'+quoteHtml(s.split(' (по расчёту')[0])+'</small>').join('')+'</span><span class="summary-item-price">— '+money(x.price)+'</span></div>').join(''):'<div class="summary-items-empty">Позиции появятся после добавления в расчёт.</div>';
  }
  const total=autoItems.reduce((sum,x)=>sum+x.price,0);
  document.getElementById('autoFinal').textContent=money(total);
@@ -4157,6 +4199,6 @@ if(embeddedOrderDemo){
 }
 
 </script>
-<script src="signs.js?v=55"></script>
+<script src="signs.js?v=56"></script>
 </body>
 </html>

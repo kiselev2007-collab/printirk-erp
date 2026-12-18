@@ -137,7 +137,7 @@ test('row 46: A5 folded certificates print on A4, score once and suggest editabl
  const c=await calculator(),[x]=await c.recognize('Сертификаты 50шт - формат А5 в согнутом варианте - софт тач - плотные');
  assert.equal(x.type,'poly');assert.equal(x.finishedFormat,'A5');assert.equal(x.format,'A4');
  assert.deepEqual([x.wmm,x.hmm,x.qty,x.density,x.paperKey,x.post.bigs,x.lamination],[210,297,50,300,'300',1,'roll_soft']);
- const [item]=c.addAll();close(item.price,2610);assert.match(c.elements.get('autoSummaryItems').innerHTML,/готовый A5 в сгибе/);
+ const [item]=c.addAll();close(item.price,2700);assert.match(c.elements.get('autoSummaryItems').innerHTML,/готовый A5 в сгибе/);
  c.run("detected[0].density=170;detected[0].paperKey='170'");assert.equal(JSON.parse(c.run('JSON.stringify(detected[0])')).density,170);
 });
 for(const [row,source] of [[47,'баннер 440 гр 2000х1300 мм с люверсами 2 баннера'],[48,'баннер 440 гр 2000х1300 мм с люверсами 2 шт.']])test('row '+row+': product quantity is separate from grommets',async()=>{
@@ -161,7 +161,7 @@ test('row 50: dots, hyphens and adjacent size/quantity groups form one assignmen
 });
 test('row 51: installation of a banner on timber calculates work only',async()=>{
  const c=await calculator(),[x]=await c.recognize('Монтаж баннера на брусок 1х1 м');assert.equal(x.type,'installation_work');
- const [item]=c.addAll();close(item.price,220);assert.match(item.name,/Монтаж баннера на брусок/);assert.equal(item.costKnown,false);
+ const [item]=c.addAll();close(item.price,5500);assert.match(item.name,/Монтаж баннера на брусок/);assert.equal(item.costKnown,false);
  assert.ok(!item.details.some(d=>/печать/.test(d)));assert.deepEqual(c.alerts,[]);
 });
 test('row 52: A2 poster at 1440 dpi with edge cutting',async()=>{
@@ -176,7 +176,7 @@ test('row 53: packet lamination uses 24 printed A3 sheets, not 470 finished piec
 });
 test('row 54: triangular prisms use A4 4+0, 300 gsm, two scores and tape per piece',async()=>{
  const c=await calculator(),[x]=await c.recognize('Призмы треугольные 30 шт.');
- assert.deepEqual([x.type,x.format,x.color,x.density,x.qty,x.post.bigs,x.post.tape],['poly','A4','4+0',300,30,2,30]);close(c.addAll()[0].price,1392);
+ assert.deepEqual([x.type,x.format,x.color,x.density,x.qty,x.post.bigs,x.post.tape],['poly','A4','4+0',300,30,2,30]);close(c.addAll()[0].price,1460);
 });
 test('row 55: journal with 2700 A3 sheets keeps the final digital tier',async()=>{
  const c=await calculator();await c.recognize('Журнал 36 страниц 100 шт');c.run('detected[0].qty=300');
@@ -185,7 +185,7 @@ test('row 55: journal with 2700 A3 sheets keeps the final digital tier',async()=
 });
 for(const text of ['печать черно-белая А5 12шт 1+0 170г','ЧБ А5 12шт 170г','печать A5 1+0 170г 12шт'])test('row 56: '+text,async()=>{
  const c=await calculator(),[x]=await c.recognize(text);assert.deepEqual([x.type,x.color,x.technology,x.density],['poly','1+0','digital',170]);
- close(c.addAll()[0].price,84);assert.match(c.elements.get('detected').innerHTML,/>1\+1<\/option>/);assert.deepEqual(c.alerts,[]);
+ close(c.addAll()[0].price,100);assert.match(c.elements.get('detected').innerHTML,/>1\+1<\/option>/);assert.deepEqual(c.alerts,[]);
 });
 test('two-sided BW digital printing and large color runs remain calculable',async()=>{
  const c=await calculator();const [x]=await c.recognize('ЧБ A5 12шт 1+1 170г');assert.equal(x.color,'1+1');close(c.addAll()[0].price,114);
@@ -201,19 +201,19 @@ test('row 58: confirmed batch cutting rate gives 43 packages at 60, total cuttin
  const [item]=c.addAll();close(item.price,43297);assert.ok(item.details.some(d=>/все проходы включены/.test(d)));
 });
 for(const [text,price] of [
- ['Монтаж баннера на профлист 2х3м',6*495],['Монтаж баннера в бетон 2х3м',6*495],
- ['Монтаж баннера на саморезы 1х2м',2*220],['Монтаж баннера на металлокаркас 1х2м',2*220],
- ['Демонтаж баннера с бруска 1х2м',2*94],['Монтаж баннера 3х6м',5280],['Демонтаж баннера 3х6м',1099],
- ['Натяжка баннера на изготовленную из бруска конструкцию 1х2м',6*220],
- ['Монтаж рамной конструкции из бруска 1х2м',2*220],['Монтаж рамной конструкции из профтрубы 1х2м',2*220],
- ['Монтаж прожектора 3шт',3*550],['Монтаж светодиодной ленты 10 п.м.',10*220],['Выезд на замер в черте города',0],
- ['Монтаж баннера на брусок 1х2м ночной со спецтехникой',2*220*2*1.1]
+ ['Монтаж баннера на профлист 2х3м',5500],['Монтаж баннера в бетон 2х3м',5500],
+ ['Монтаж баннера на саморезы 1х2м',5500],['Монтаж баннера на металлокаркас 1х2м',5500],
+ ['Демонтаж баннера с бруска 1х2м',5500],['Монтаж баннера 3х6м',5500],['Демонтаж баннера 3х6м',5500],
+ ['Натяжка баннера на изготовленную из бруска конструкцию 1х2м',5500],
+ ['Монтаж рамной конструкции из бруска 1х2м',5500],['Монтаж рамной конструкции из профтрубы 1х2м',5500],
+ ['Монтаж прожектора 3шт',5500],['Монтаж светодиодной ленты 10 п.м.',5500],['Выезд на замер в черте города',0],
+ ['Монтаж баннера на брусок 1х2м ночной со спецтехникой',5500]
 ])test('installation catalog: '+text,async()=>{
  const c=await calculator(),[x]=await c.recognize(text);assert.equal(x.type,'installation_work');const items=c.addAll();assert.equal(items.length,1);close(items[0].price,price);assert.deepEqual(c.alerts,[]);
 });
 test('percentage mounting asks for item value and all actionable mounting catalog rows are selectable',async()=>{
  const c=await calculator();await c.recognize('Монтаж готового изделия из АКП');assert.equal(c.addAll().length,0);assert.match(c.alerts.at(-1),/стоимость изделий/);
- c.run('detected[0].baseValue=10000');close(c.addAll()[0].price,2000);
+ c.run('detected[0].baseValue=10000');close(c.addAll()[0].price,5500);
  const services=JSON.parse(c.run('JSON.stringify(installationServices())'));assert.ok(services.length>=17);
  const card=c.elements.get('detected').innerHTML;for(const s of services)assert.ok(card.includes(s.name),s.name);
 });
@@ -280,7 +280,7 @@ test('demount alone does not imply mount; negated operations are excluded',async
   const c=await calculator();
   let [x]=await c.recognize('Демонтаж пленки 1000х2000мм 2 шт');
   assert.equal(x.type,'film_work');assert.equal(x.filmRemove,true);assert.equal(x.filmMount,false);
-  close(c.addAll()[0].price,4*880);
+  close(c.addAll()[0].price,5500);
   [x]=await c.recognize('Пленка 720 dpi 1х2м без монтажа и без демонтажа');
   assert.equal(x.type,'film');assert.equal(x.filmMount,false);assert.equal(x.filmRemove,false);
 });
@@ -298,11 +298,11 @@ test('work controls preserve an edited lamination choice when the card redraws',
   c.run("detected[0].lamination='matte';detected[0].filmMount=true;renderDetected()");
   assert.match(c.elements.get('detected').innerHTML,/<option value="matte" selected>/);
   c.run("detected[0].lamination='none';renderDetected()");
-  const [x]=c.addAll();close(x.price,2*(604+660));assert.ok(!x.details.some(d=>/^ламинация /.test(d)));
+  const [x]=c.addAll();close(x.price,2*604+5500);assert.ok(!x.details.some(d=>/^ламинация /.test(d)));
 });
 test('mount only, missing sizes and deselected work controls',async()=>{
   const c=await calculator();let [x]=await c.recognize('Монтаж пленки 50х60см 3 шт');
-  assert.equal(x.filmRemove,false);close(c.addAll()[0].price,.5*.6*3*660);
+  assert.equal(x.filmRemove,false);close(c.addAll()[0].price,5500);
   await c.recognize('Монтаж пленки');c.run('autoItems=[]');assert.equal(c.addAll().length,0);
   assert.match(c.elements.get('detected').innerHTML,/Укажите размер плёнки/);
   await c.recognize('Монтаж пленки 1х2м');c.run('detected[0].filmMount=false;autoItems=[]');assert.equal(c.addAll().length,0);assert.match(c.alerts.at(-1),/Выберите монтаж/);
@@ -323,9 +323,9 @@ test('decimal units, separators and suffix descriptions are preserved',async()=>
   assert.equal(c.run(`splitPositions(${JSON.stringify(distinct)}).length`),1);
   assert.equal(c.run("splitPositions('Баннер на бруске 40х40мм 1000х1000мм').length"),1);
 });
-test('recommended work minimum stays advisory',async()=>{
+test('film work minimum replaces only the price of work',async()=>{
   const c=await calculator();await c.recognize('Монтаж пленки 100х100мм');const [x]=c.addAll();
-  close(x.price,6.6);assert.ok(x.details.some(d=>/5\s*000/.test(d)&&/не применяется/.test(d)));
+  close(x.price,5500);assert.ok(x.details.some(d=>/5\s*500/.test(d)&&/Применена минимальная стоимость/.test(d)));
 });
 for(const [text,type] of [
   ['УФ-ДТФ 280х120мм - 1 шт','uv_dtf'],
@@ -387,7 +387,7 @@ test('second pocket row updates prices, preserves manual edits on another line a
 test('sign processing is priced per sign and lamination already in the tariff is not counted twice',async()=>{
  const c=await calculator();
  await c.recognize('Табличка ПВХ 3 мм 500×400 мм 720 dpi, 4 отверстия, 2 скрытых крепления');
- close(c.run('liveQuote(detected[0]).price'),850.5+4*17+2*165);
+ close(c.run('liveQuote(detected[0]).price'),990+4*17+2*165);
  assert.doesNotMatch(c.elements.get('detected').innerHTML,/На каждый стенд|Люверсы/);
  const [x]=await c.recognize('Стенд '+standSpec+', плёнка 720 dpi, ламинация');
  assert.equal(x.technology,'film_720_lam');assert.equal(x.extras.length,0);
@@ -409,7 +409,7 @@ test('floor film, transfer film, ORAJET and posters have distinct operations',as
  const c=await calculator();
  for(const [s,price] of [['Стикеры на плёнке 1х1 м 720 dpi, напольная ламинация',1404],
   ['Наклейки на плёнке 1х1 м 720 dpi, монтажная плёнка',1143],
-  ['Наклейка 600х800 мм 720 dpi, ламинация ORAJET',525.12],
+  ['Наклейка 600х800 мм 720 dpi, ламинация ORAJET',299+.48*490],
   ['Постер 600х800 мм 720 dpi, ламинация ORAJET',498.72]]){
    const [x]=await c.recognize(s);close(c.run('liveQuote(detected[0]).price'),price);
    if(x.type==='poster')assert.doesNotMatch(c.elements.get('detected').innerHTML,/Напольная|Монтажная плёнка|Люверсы/);
@@ -447,7 +447,7 @@ test('A3 poster with no quantity uses digital print and glossy roll lamination',
    ['poly','Плакат','A3','4+0','130',1,'digital','roll_gloss']);
  assert.match(c.elements.get('detected').innerHTML,/Обработка цифровой печати/);
  const [added]=c.addAll();
- assert.deepEqual(c.alerts,[]);close(added.price,93+37);
+ assert.deepEqual(c.alerts,[]);close(added.price,93+300);
  assert.match(added.details.join(' '),/Рулонная глянец.*37/);
  assert.match(c.run('autoSummaryLabel(autoItems[0])'),/Плакат A3.*глянцевая ламинация/);
 });
@@ -678,7 +678,7 @@ test('Самоклей: shape, orientation, exact run and no substitution of oth
  const c=await calculator();
  for(const [t,expected] of [['круг Ø50 мм 500 шт',1499],['круг 70 мм 1000 шт',3900],['д95 4000 шт',17000],
    ['Ø110 мм 5000 шт',23900],['треугольные 87х90 мм 1000 шт',5990],['А4 500 шт',8280],['А5 1000 шт',7110],
-   ['А6 1 000 шт',4230],['90×50 мм 500 шт',1170],['25×40 мм 500 шт',468],['50х60 мм 2000 шт',2025]]){
+   ['А6 1 000 шт',4230],['90×50 мм 500 шт',1170],['25×40 мм 500 шт',700],['50х60 мм 2000 шт',2025]]){
   await c.recognize('Наклейки офсет '+t);
   assert.equal(c.run('liveQuote(detected[0]).price'),expected,t);
  }
@@ -697,7 +697,7 @@ test('Самоклей: shape, orientation, exact run and no substitution of oth
 });
 test('digital adhesive paper is charged per actual sheet, plotter only on A3',async()=>{
  const c=await calculator();
- for(const [t,price] of [['А4 4+0 1 шт',51],['А3 4+0 1 шт',112],['50х50 мм 100 шт',255],['А4 100 шт',3300],['круг Ø50 мм 100 шт',990],['А3 12 шт плоттер',2400]]){
+ for(const [t,price] of [['А4 4+0 1 шт',100],['А3 4+0 1 шт',112],['50х50 мм 100 шт',255],['А4 100 шт',3300],['круг Ø50 мм 100 шт',990],['А3 12 шт плоттер',2400]]){
    await c.recognize('Этикетки на бумаге цифра '+t);
    const q=c.run('liveQuote(detected[0])');
    assert.equal(q.price,price,t);
@@ -721,7 +721,7 @@ test('film: separate operations use the current individual tariffs rather than b
  c.run("catalogData.sections.plotter_cut.standard[3].price=1");
  assert.equal(quote().price,1878);
  await c.recognize('Наклейки плёнка 50х50 100 шт по контуру');
- close(quote().price,.052*.052*100*(604+1000));
+ close(quote().price,299+399);
  await c.recognize('Наклейки на плёнке 1200х1400 мм по контуру');
  assert.ok(quote().error);
 });
@@ -783,17 +783,17 @@ test('offset sticker run survives bubbling input before the select change handle
 test('2.3: plain cutting, rotation, area, explicit blade length and width limits',async()=>{
  const c=await calculator();
  for(const [t,v] of [['1х1 м',990],['8500х1000 мм',8415],['1000х641 мм',634.59],['3х1,15 м',3415.5],['материал заказчика 2 м²',1980],
-  ['1000х500 мм 2 шт',990],['10 пог. м',99],['проход ножа 10 м',99],['100 м.п.',990],['1х1 м без выборки и монтажки',990]]){
+  ['1000х500 мм 2 шт',990],['10 пог. м',399],['проход ножа 10 м',399],['100 м.п.',990],['1х1 м без выборки и монтажки',990]]){
   await c.recognize('Плоттерная резка '+t);
   const q=c.run('liveQuote(detected[0])');
   assert.equal(q.price,v,t);
-  if(v===99)assert.match(q.details.join(' '),/Рекомендуемый минимум.*399/);
+  if(v===399)assert.match(q.details.join(' '),/Применена минимальная стоимость.*399/);
  }
  for(const t of ['','1160х1400 мм','1х1 м 0 шт','проход ножа 10 м с выборкой','1х1 м с монтажом']){
   await c.recognize('Плоттерная резка '+t);assert.ok(c.run('liveQuote(detected[0]).error'),t);
  }
 });
-test('2.3: only individual material and service rates apply, minima are advisory',async()=>{
+test('2.3: only individual material and service rates apply, each operation has its own minimum',async()=>{
  const c=await calculator();
  for(const [t,v] of [['Oracal 641',3279],['Oracal 8500',5079],...['золото','хром','серебро','бронза'].map(t=>['Оракал 641 '+t,3419])]){
    await c.recognize('Плоттерная нарезка '+t+' 1х1 м + выборка + монтажка');
@@ -802,8 +802,8 @@ test('2.3: only individual material and service rates apply, minima are advisory
  }
  c.run('catalogData.sections.plotter_cut.standard[0].price=3');
  await c.recognize('Плоттерная резка Oracal 641 800х500 мм с выборкой и монтажкой');
- const [q]=c.addAll();close(q.price,1311.6);
- assert.equal(q.details.filter(d=>d.includes('Рекомендуемый минимум')).length,3);
+ const [q]=c.addAll();close(q.price,560+3*399);
+ assert.equal(q.details.filter(d=>d.includes('Применена минимальная стоимость')).length,3);
  assert.match(q.name,/выборка.*монтажка/i);
 });
 test('2.3: supplier rates, area independent of total blade length, no stale supplier quote',async()=>{
@@ -811,12 +811,12 @@ test('2.3: supplier rates, area independent of total blade length, no stale supp
  for(const t of ['флуоресцентная плёнка','светоотражающая 5200','термовинил','пескоструйная','напольная ламинация']){
   await c.recognize('Плоттерная резка '+t+' 0,4 м2 с выборкой и монтажкой');
   assert.match(c.run('liveQuote(detected[0]).error'),/поставщика/);
-  c.run('detected[0].supplier=500');close(c.run('liveQuote(detected[0]).price'),1151.6);
+  c.run('detected[0].supplier=500');close(c.run('liveQuote(detected[0]).price'),400+3*399);
   c.run("plotChange(0,'film','cut')");
   assert.equal(c.run('detected[0].supplier'),0);
  }
  await c.recognize('Плоттерная резка 10 пог. м, 2 м², 5 шт, выборка');
- assert.equal(c.run('liveQuote(detected[0]).price'),897);
+ assert.equal(c.run('liveQuote(detected[0]).price'),399+2*399);
 });
 test('2.3: incomplete draft and changes work without intercepting printed stickers',async()=>{
  const c=await calculator();
@@ -843,9 +843,9 @@ test('1.7: place required, print charged once, combined sizes share a work minim
  assert.match(c.elements.get('detected').innerHTML,/Место работ/);
  c.run("stickerSet(0,'location','site')");close(c.run('liveQuote(detected[0]).price'),11603.9);
  const [q]=c.addAll();assert.match(c.run('autoSummaryLabel(autoItems[0])'),/монтаж.*демонтаж.*выезде/);
- assert.equal(q.details.filter(l=>l.includes('минимум')).length,2);
+ assert.equal(q.details.filter(l=>l.includes('Применена минимальная стоимость')).length,2);
  await c.recognize('Наклейки на авто 1000х500мм 1 шт, 1000х500мм 1 шт монтаж в цехе');
- close(c.run('liveQuote(detected[0]).price'),5207.8);
+ close(c.run('liveQuote(detected[0]).price'),4603.9);
  await c.recognize('Наклейки на авто 1х1 м без монтажа и демонтажа');
  close(c.run('liveQuote(detected[0]).price'),603.9);
 });
@@ -960,4 +960,50 @@ test('Карточка вывески показывает размеры без
   assert.doesNotMatch(c.run('signGuide(detected[0])'),/₽|Ориентир/);
   if(x.kind==='box')assert.equal(c.run('signGuide(detected[0])'),'1000 × 500 мм · с монтажом');
  }
+});
+
+test('Минимум печати один раз на все размеры и отдельно на каждую карточку',async()=>{
+ const c=await calculator();
+ await c.recognize('Баннер 300 г 1000х600 мм 1 шт, 1000х600 мм 1 шт');
+ assert.equal(c.run('detected[0].sizes.length'),2);
+ c.run('wideProduct(detected[0].productId).prices[String(detected[0].dpi)]=200');
+ const q=c.run('liveQuote(detected[0])');
+ assert.equal(q.details.filter(s=>s.includes('минимальная стоимость')).length,0);
+ const waste=c.run('bannerLayout(1,.6).overflow*2*wideProduct(detected[0].productId).material_cost_per_m2');
+ close(q.price,240+waste);
+ await c.recognize('Плёнка 720 dpi 100х100 мм 1 шт, 200х200 мм 1 шт ламинация');
+ const [item]=c.addAll();close(item.price,299+199);
+ assert.equal(item.details.filter(s=>s.includes('минимальная стоимость')).length,2);
+ assert.match(c.elements.get('minimum-0').textContent,/299 ₽.*\n.*199 ₽/);
+ for(const id of ['autoRows','autoSummaryItems'])assert.match(c.elements.get(id).innerHTML,/Применена минимальная стоимость/);
+ await c.recognize('Плёнка 720 dpi 100х100 мм');
+ close(c.run('liveQuote(detected[0]).price'),299);
+});
+test('Порог по работе не меняет себестоимость и исчезает при увеличении объёма',async()=>{
+ const c=await calculator();
+ await c.recognize('Плёнка 720 dpi 100х100 мм');
+ const q=c.run('liveQuote(detected[0])');
+ assert.match(c.elements.get('minimum-0').textContent,/299 ₽/);
+ c.run("catalogData.sections.wide_format.minimums_rub.film=1");
+ close(c.run('liveQuote(detected[0]).cost'),q.cost);
+ c.run("catalogData.sections.wide_format.minimums_rub.film=299;detected[0].w=1;detected[0].h=1;updateQuote(0)");
+ assert.equal(c.elements.get('minimum-0').textContent,'');
+ assert.equal(c.run("minimumDelta([], 'печати',199,199)"),0);
+});
+test('Минимум таблички на штуку, тираж, аппликацию и УФ',async()=>{
+ const c=await calculator();
+ for(const [line,expected] of [['720 dpi 2 шт',990],['720 dpi 5 шт',5*249],['аппликация оракал 1 шт',1490],['УФ 1 шт',1999]]){
+  await c.recognize('Табличка ПВХ 3 мм 100х100 мм '+line);
+  close(c.run('liveQuote(detected[0]).price'),expected);
+ }
+});
+test('Наклейки разных размеров — общие минимумы для печати и обработки',async()=>{
+ const c=await calculator();
+ await c.recognize('Наклейки плёнка 100х100 мм 1 шт, 200х200 мм 1 шт контурная резка');
+ const q=c.run('liveQuote(detected[0])');close(q.price,299+399);
+ assert.equal(q.details.filter(s=>s.includes('Применена минимальная стоимость')).length,2);
+ await c.recognize('Наклейки на бумаге цифра 100х100 мм 1 шт, 150х150 мм 1 шт');
+ close(c.run('liveQuote(detected[0]).price'),102);
+ await c.recognize('Монтаж пленки 100х100 мм 1 шт, 200х200 мм 1 шт');
+ close(c.run('liveQuote(detected[0]).price'),5500);
 });
