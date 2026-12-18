@@ -21,7 +21,21 @@ async function test(){
   assert.equal(await p.locator('#useOrderPositions').isVisible(),false);
   const input=p.locator('#orderText'),button=p.locator('#add-0');
   const quote=async value=>assert.equal((await p.locator('#quote-0').innerText()).replace(/\s+/g,''),value+'₽');
+  await input.fill('Плёнка 720 dpi 100х100 мм 1 шт, 200х200 мм 1 шт ламинация');
+  await quote(498);
+  const notice=p.locator('#minimum-0');
+  assert.match(await notice.innerText(),/Применена минимальная стоимость печати на плёнке — 299 ₽/);
+  assert.match(await notice.innerText(),/ламинации — 199 ₽/);
+  await button.click();
+  assert.match(await p.innerText('#autoRows'),/Применена минимальная стоимость/);
+  assert.match(await p.innerText('#autoSummaryItems'),/минимальная стоимость/);
+  assert.equal((await p.innerText('#autoFinal')).replace(/\s/g,''),'498₽');
+  await p.locator('#autoRows button.danger').click();
+  await input.fill('Плоттерная резка 10 пог. м');
+  await quote(399);
+  assert.match(await notice.innerText(),/399 ₽/);
   await input.fill('Плоттерная резка 1х1 м');
+  assert.equal(await notice.innerText(),'');
   await quote(990);
   await p.locator('.detected-card').getByRole('combobox',{name:'Материал',exact:true}).selectOption('std');
   await p.getByRole('checkbox',{name:'Выборка',exact:true}).check();
@@ -68,7 +82,8 @@ async function test(){
   await p.fill('#sg-paste',prices);
   await p.click('#sg-load');
   const rub=async id=>Number((await p.innerText(id)).replace(/\D/g,''));
-  assert.equal(await rub('#sg-total'),1710);
+  assert.equal(await rub('#sg-total'),6925);
+  assert.match((await p.innerText('#sg-mountNote')).replace(/\s/g,''),/5500₽/);
   await p.fill('#sg-number','271I');
   await p.click('#sg-details summary');
   const signText=await p.inputValue('#sg-text');
@@ -78,7 +93,7 @@ async function test(){
   await p.click('#saveEstimate');
   await p.click('#sg-new');
   await p.selectOption('#sg-history','0');
-  assert.equal(await rub('#sg-total'),1710);
+  assert.equal(await rub('#sg-total'),6925);
   assert.equal(await p.inputValue('#sg-number'),'271I');
   for(const id of ['xls','job']){
     const event=p.waitForEvent('download');
@@ -88,13 +103,16 @@ async function test(){
     if(process.env.SIGN_TEST_DIR)await dl.saveAs(path.join(process.env.SIGN_TEST_DIR,id+'.xlsx'));
   }
   await p.click('#sg-transfer');
-  assert.equal(await rub('#autoFinal'),1710);
+  assert.equal(await rub('#autoFinal'),6925);
   await p.getByRole('button',{name:'Смета и ТЗ',exact:true}).click();
   await p.selectOption('#sg-mount','manual');
+  await p.fill('#sg-manual','6500');
+  assert.equal(await rub('#sg-total'),7925);
+  assert.equal(await p.innerText('#sg-mountNote'),'');
   await p.fill('#sg-manual','1000');
   await p.fill('#sg-transport','300');
   await p.click('#sg-transfer');
-  assert.equal(await rub('#autoFinal'),2725);
+  assert.equal(await rub('#autoFinal'),7225);
   assert.equal(await p.locator('#autoRows tr').count(),1);
   await p.getByRole('button',{name:'Смета и ТЗ',exact:true}).click();
   for(const kind of ['frame','base','halo','slot']){
