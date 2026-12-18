@@ -705,7 +705,9 @@ test('digital adhesive paper is charged per actual sheet, plotter only on A3',as
    if(/плоттер|Ø/.test(t))assert.ok(q.details.some(d=>/Плоттер А3/.test(d)));
  }
  assert.doesNotMatch(c.elements.get('detected').innerHTML,/Монтажная плёнка|Биговка|Люверс|Переплёт/);
- for(const text of ['Наклейки А3 101 шт цифра плоттер','Наклейки цифра 4+4 10 шт А4','наклейки А4 0 шт цифра']){
+ await c.recognize('Наклейки А3 101 шт цифра плоттер');
+ assert.match(c.run('liveQuote(detected[0]).details.join(" ")'),/Плоттер А3 · 101 × 90/);
+ for(const text of ['Наклейки цифра 4+4 10 шт А4','наклейки А4 0 шт цифра']){
    await c.recognize(text);assert.ok(c.run('liveQuote(detected[0]).error'),text);
  }
 });
@@ -1006,4 +1008,76 @@ test('Наклейки разных размеров — общие миниму
  close(c.run('liveQuote(detected[0]).price'),102);
  await c.recognize('Монтаж пленки 100х100 мм 1 шт, 200х200 мм 1 шт');
  close(c.run('liveQuote(detected[0]).price'),5500);
+});
+
+test('Свой спуск из ТЗ и из карточки — одинаковая ставка А3, наценка только этой позиции',async()=>{
+ const c=await calculator(),q=()=>c.run('liveQuote(detected[0])');
+ await c.recognize('416 А3 4+0 130 гр');
+ c.run("detected[0].technology='offset-custom';renderDetected()");
+ assert.equal(Math.ceil(q().price),4966);
+ assert.match(c.elements.get('detected').innerHTML,/Наценка, %.*value="100"/);
+ const base=q().cost;
+ assert.ok(Math.abs(base-(466*(3.13897+.3)+4*220))<1e-6);
+ c.run("detected[0].markupPct='80'");
+ assert.equal(q().price,base*1.8);
+ c.run("detected[0].markupPct='0'");
+ assert.equal(q().price,base);
+ for(const bad of ['','-1','Infinity']){c.run('detected[0].markupPct='+JSON.stringify(bad));assert.match(q().error,/наценку/)}
+ await c.recognize('416 А3 4+0 130 гр офсет');
+ assert.equal(q().price,base*2);
+ c.run("setSheetPaper(0,'300')");
+ assert.equal(q().price,10847);
+ assert.equal(q().cost,5423.5);
+ assert.match(q().details.join(' '),/466 × 9,45/);
+});
+test('Сборный прайс и свой спуск считаются отдельно, 157 г требует выбора поверхности',async()=>{
+ const c=await calculator(),q=()=>c.run('liveQuote(detected[0])');
+ await c.recognize('А3 4+0 500 шт 130 г офсет');
+ assert.equal(q().price,6437);
+ assert.doesNotMatch(c.elements.get('detected').innerHTML,/Наценка, %/);
+ await c.recognize('А3 4+0 500 шт 130 г офсет свой спуск');
+ assert.equal(Math.ceil(q().price),5543);
+ await c.recognize('А3 4+0 500 шт 157 г офсет');
+ assert.match(q().error,/глянцевую/);
+ c.run("setSheetPaper(0,'157_gloss')");
+ const gloss=q().cost;
+ c.run("setSheetPaper(0,'157_matte')");
+ assert.ok(q().cost>gloss);
+ await c.recognize('А3 4+4 500 шт 300 г офсет');
+ assert.equal(q().cost,7790);
+ await c.recognize('249 А3 4+0 300 г офсет');
+ assert.match(q().error,/250/);
+});
+test('Журнал 60 — тираж по видам, переплёт добавляется только по выбору',async()=>{
+ const c=await calculator();
+ const [x]=await c.recognize('9 видов по 13 шт. листовок А4 4+0 170 гр.');
+ assert.equal(x.qty,117);
+ assert.equal(c.run('liveQuote(detected[0]).price'),2596);
+ c.run("detected[0].post.binding='A4'");
+ const [item]=c.addAll();
+ assert.equal(item.price,3190);
+ assert.match(item.details.join(' '),/Переплёт A4 × 9/);
+});
+test('Журнал 61 — у листовки без размера открывается карточка, добавление после выбора формата',async()=>{
+ const c=await calculator();
+ await c.recognize('Листовка, 300 гр, 4+0 500 шт, резка в край');
+ assert.match(c.run('liveQuote(detected[0]).error'),/формат/);
+ assert.match(c.elements.get('detected').innerHTML,/Выберите формат/);
+ c.run("setSheetFormat(0,'A4')");
+ const [item]=c.addAll();
+ assert.equal(item.price,10772);
+ assert.match(item.details.join(' '),/Резка/);
+});
+test('Журнал 62 — визиточный картон, 416 листов под плоттер и ламинацию, без приладки в обработке',async()=>{
+ const c=await calculator();
+ const [x]=await c.recognize('416 шт., А3 визиточный картон с ламинацией глянец, офсетная печать+плоттер');
+ assert.equal(x.technology,'offset-custom');
+ const q=()=>c.run('liveQuote(detected[0])');
+ assert.equal(q().price,10847+416*(37+90));
+ assert.match(q().details.join(' '),/Плоттер А3 · 416 × 90/);
+ c.run("detected[0].markupPct='50'");
+ assert.equal(q().price,5423.5*1.5+416*(37+90));
+ c.run("detected[0].technology='digital'");
+ assert.match(q().details.join(' '),/Плоттер А3 · 416 × 90/);
+ assert.equal((await c.recognize('Визитки 90х50 мм 100 шт'))[0].type,'business_card');
 });
