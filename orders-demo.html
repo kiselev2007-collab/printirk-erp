@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Текущие заказы · PRINTIRK</title>
-  <link rel="stylesheet" href="orders-demo.css?v=irk2">
-  <script src="orders-model.js?v=irk2" defer></script>
-  <script src="orders-demo.js?v=irk2" defer></script>
+  <link rel="stylesheet" href="orders-demo.css?v=irk3a">
+  <script src="orders-model.js?v=irk3a" defer></script>
+  <script src="orders-demo.js?v=irk3a" defer></script>
 </head>
 <body>
   <header class="top">
@@ -20,22 +20,33 @@
   <main>
     <div class="heading">
       <div><h1 id="pageTitle">Мои заказы</h1><p id="pageCaption">Тестовый режим · Данные только в этом браузере</p></div>
-      <button class="primary" id="newOrder">＋ Новый заказ</button>
+      <div class="actions">
+        <button id="newClient" hidden>＋ Новый клиент</button>
+        <button class="primary" id="newOrder">＋ Новый заказ</button>
+      </div>
     </div>
     <section class="sheet">
       <div class="toolbar">
         <nav aria-label="Список">
           <button id="current">Текущие <span></span></button>
           <button id="archive">Архив <span></span></button>
+          <button id="clients" hidden>Клиенты <span></span></button>
+          <button id="pickup" hidden>Выдача <span></span></button>
         </nav>
         <input type="search" id="search" aria-label="Поиск">
         <select id="statusFilter" aria-label="Статус"></select>
       </div>
+      <p id="archiveHint" hidden>Нажмите на имя клиента, чтобы посмотреть все его заказы по Иркутску.</p>
       <div class="scroll"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>
       <div id="summary"></div>
     </section>
     <p id="feedback" class="feedback" role="status" hidden></p>
   </main>
+
+  <dialog id="profile" aria-labelledby="profileTitle">
+    <div class="dialog-head"><h2 id="profileTitle"></h2><button class="icon-button" data-close="profile" aria-label="Закрыть историю">×</button></div>
+    <div id="profileBody"></div>
+  </dialog>
 
   <dialog id="details" aria-labelledby="detailTitle">
     <div class="dialog-head"><h2 id="detailTitle"></h2><button class="icon-button" data-close="details" aria-label="Закрыть карточку">×</button></div>
@@ -43,7 +54,7 @@
     <p id="cardFeedback" role="status" hidden></p>
   </dialog>
 
-  <dialog id="editor">
+  <dialog id="editor" aria-labelledby="editorTitle">
     <form id="editorForm">
       <div class="dialog-head"><h2 id="editorTitle"></h2><button type="button" class="icon-button" data-close="editor" aria-label="Закрыть">×</button></div>
       <div id="editorFields" class="editor-grid"></div>

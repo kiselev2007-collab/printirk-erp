@@ -143,3 +143,64 @@ td button:not(.link) {font-size:13px; padding:7px 11px; min-width:85px}
   #statusFilter {max-width:44%}
   td:first-child,th:first-child {padding-left:10px;box-shadow:1px 0 #e0e7ef}
 }
+
+/* Менеджер: поиск клиента и история по офису. */
+#archiveHint {padding:9px 18px;background:#eef5ff;color:#284d83;font-size:13px}
+#clients,#pickup {white-space:nowrap}
+tr[data-action] {cursor:pointer}
+.client-link {white-space:normal;text-align:left;overflow-wrap:anywhere}
+.choices {max-height:min(44vh,370px);overflow:auto;border-block:1px solid var(--line)}
+.choices button {display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;border:0;border-bottom:1px solid #eef2f8;padding:12px 8px;gap:12px;border-radius:0}
+.choices small,.metrics small,.month small {color:var(--muted);font-weight:400;display:block}
+.choices button>small {flex:none}
+.choices button:hover,.choices button:focus-visible {background:#eff6ff;color:var(--accent);outline-offset:-3px}
+.choices span,.profile-intro>div:first-child,#profileTitle,.card-actions>div:first-child {min-width:0;overflow-wrap:anywhere}
+#profile {width:min(995px,calc(100% - 24px));padding:22px}
+.profile-intro {margin-top:8px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+#profileTitle {font-size:24px;letter-spacing:-.025em}
+.profile-intro .muted,.legend,.credits {font-size:13px;margin-top:3px}
+.metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:14px 0;border-radius:10px;background:#f1f6fd;margin:18px 0 12px;row-gap:14px}
+.metrics>div {padding:0 15px;border-right:1px solid #dbe4f0}
+.metrics>div:last-child {border:0}
+.metrics dd {font-size:clamp(17px,2vw,21px);letter-spacing:-.02em;margin:2px 0}
+.metrics dt {font-size:13px}
+.metrics>div:first-child dd,.credits {color:#2156ae}
+.activity {margin:0 0 18px;border-bottom:1px solid var(--line);padding:4px 0 14px}
+.activity figcaption {font-weight:650;font-size:14px}
+.chart {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:12px}
+.month {text-align:center;font-size:13px;display:flex;flex-direction:column;justify-content:flex-end}
+.month b {font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.track {height:78px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #d9e4f2;margin:4px 0}
+.track span {width:52%;max-width:65px;border-radius:5px 5px 0 0;background:#6497e6}
+.track .latest {background:#1e57bd}
+.history {margin-top:10px;max-height:32vh;min-height:0}
+.history td,.history th {padding:9px}
+.history td.wrap {min-width:110px}
+.history td:first-child,.history th:first-child {padding-left:8px}
+.assignment {margin-top:12px;padding:10px 12px;background:#f1f6fd;border-radius:8px}
+.assignment .actions {margin-top:8px}
+.pill[data-state="К выдаче"] {background:#e1f3e9;color:#156845}
+.pill[data-state="Выдан"] {background:#eff1fe;color:#4849a2}
+@media(max-width:1090px){
+  .toolbar {padding:0 10px 10px}
+  .toolbar nav {width:100%;gap:16px}
+  #search {flex:1}
+  .toolbar button {padding:13px 2px}
+}
+@media(max-width:660px){
+  #profile {padding:13px}
+  .toolbar nav {gap:12px;overflow:auto}
+  .toolbar nav button {font-size:13px;white-space:nowrap}
+  .toolbar nav span {margin:0;padding:0;background:none;font-size:11px}
+  .metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .metrics>div {padding:0 9px}
+  .metrics>div:nth-child(2) {border:0}
+  .chart {gap:3px}
+  .month {font-size:11px;min-width:0;overflow-wrap:anywhere}
+  .month small {font-size:10px}
+  .month b {white-space:normal;font-size:11px}
+  .history {max-height:42vh}
+  .profile-intro button {font-size:13px;padding:8px}
+  .top nav,.toolbar nav,.profile-intro {min-width:0}
+  .profile-intro .actions {gap:4px}
+}

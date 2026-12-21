@@ -59,6 +59,107 @@ const IrkutskOrders = (() => {
     return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
       .map(v => String(v).padStart(2,'0')).join(':');
   }
-  return {dateIn, totalOf, paidInFull, ready, mine, assigned, nextNumber, missing, closeOrder, complete, advance, elapsed};
+
+  const normalize = value => String(value || '').trim().replace(/\s+/g,' ').toLowerCase();
+  function phoneDigits(value) {
+    const digits = String(value || '').replace(/\D/g,'');
+    if (digits.length === 10) return '7' + digits;
+    return digits.replace(/^8(?=\d{10}$)/,'7');
+  }
+
+  // Preserve v2 order IDs, the original contact and price. Only match known equal identities.
+  function importClients(orders, makeId) {
+    const clients = [], identities = new Map();
+    for (const o of [...orders].sort((a,b)=>a.created.localeCompare(b.created))) {
+      if (o.office !== 'Иркутск') continue;
+      const contact = (o.contact || '').trim();
+      const phone = /^[- +()\d]+$/.test(contact) && /^7\d{10}$/.test(phoneDigits(contact)) ? phoneDigits(contact) : '';
+      const email = /^[^\s@]+@[^\s@]+$/.test(contact) ? contact : '';
+      const key = JSON.stringify([normalize(o.client),phone || normalize(contact)]);
+      if (!identities.has(key)) {
+        const client = {id:makeId(),name:o.client,owner:o.manager,phone,email,
+          contact:phone || email ? '' : contact,created:o.created};
+        identities.set(key,client);
+        clients.push(client);
+      }
+      o.clientId = identities.get(key).id;
+      o.credited = o.manager;
+    }
+    return clients;
+  }
+
+  function matchesClient(c,query) {
+    const q = normalize(query);
+    const digits = q.replace(/\D/g,'');
+    return [c.name,c.contact,c.phone,c.email].some(v=>normalize(v).includes(q)) ||
+      (!!digits && /^[+() \d-]+$/.test(q) && !!c.phone && c.phone.includes(phoneDigits(q)));
+  }
+
+  function setAssignment(order,client,manager,mode) {
+    if (order.archivedAt || order.completedAt || !manager || !client || client.id!==order.clientId) return false;
+    if (manager === client.owner) mode='owner';
+    else if (!['transfer','cover'].includes(mode)) return false;
+    order.manager=manager;
+    order.assignment=mode;
+    order.credited=mode==='cover' ? client.owner : manager;
+    return true;
+  }
+
+  function groupByClient(orders) {
+    const grouped=new Map();
+    for (const order of orders) {
+      if (order.office!=='Иркутск' || !order.clientId) continue;
+      if (!grouped.has(order.clientId)) grouped.set(order.clientId,[]);
+      grouped.get(order.clientId).push(order);
+    }
+    return grouped;
+  }
+
+  // Date-only values are already Irkutsk dates. Do not use the user's local midnight.
+  const days = (from,to) => (Date.parse(to)-Date.parse(from))/86400000;
+  // Search needs only the latest order and headline totals, not a chart per client.
+  function clientSummary(history=[], today=dateIn(0)) {
+    let count=0, sum=0, latest;
+    for (const o of history) {
+      if (!o.positions.length) continue;
+      count++;
+      sum+=totalOf(o);
+      if (!latest || o.created>latest) latest=o.created;
+    }
+    return {count,sum,latest,since:count ? days(latest,today) : null};
+  }
+
+  function clientStats(history=[], today=dateIn(0)) {
+    const byDate = [...history].sort((a,b)=>b.created.localeCompare(a.created) ||
+      Number(b.number.slice(2,-1))-Number(a.number.slice(2,-1)));
+    const booked=byDate.filter(o=>o.positions.length);
+    const {count,latest,sum,since}=clientSummary(booked,today);
+    const paid=booked.reduce((v,o)=>v+o.paid,0);
+    const interval=count>1 ? days(booked[count-1].created,latest)/(count-1) : null;
+    const credits=new Map();
+    const months=Array.from({length:6},(_,i)=>{
+      const d=new Date(today.slice(0,7)+'-01T00:00:00Z');
+      d.setUTCMonth(d.getUTCMonth()+i-5);
+      return {key:d.toISOString().slice(0,7),amount:0,count:0};
+    });
+    for (const o of booked) {
+      const amount=totalOf(o);
+      const month=months.find(m=>m.key===o.created.slice(0,7));
+      if (month) { month.amount+=amount; month.count++; }
+      const name=o.credited || o.manager;
+      credits.set(name,(credits.get(name)||0)+amount);
+    }
+    return {byDate,count,latest,sum,paid,interval,since,months,credits,average:count ? Math.round(sum/count) : 0};
+  }
+
+  const forPickup = order => order.office !== 'Иркутск' && order.pickupOffice === 'Иркутск';
+  function confirmPickup(order, employee, now=Date.now()) {
+    if (!order || !employee || !forPickup(order) || order.archivedAt || !complete(order,now)) return false;
+    order.issuedBy=employee;
+    order.issuedOffice='Иркутск';
+    return true;
+  }
+
+  return {forPickup,confirmPickup,normalize,phoneDigits,importClients,matchesClient,setAssignment,groupByClient,clientSummary,clientStats,dateIn, totalOf, paidInFull, ready, mine, assigned, nextNumber, missing, closeOrder, complete, advance, elapsed};
 })();
 if (typeof module !== 'undefined') module.exports = IrkutskOrders;
