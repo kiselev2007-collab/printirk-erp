@@ -13,7 +13,7 @@ async function test(){
   p.setDefaultTimeout(5000);
   await p.route('**/*',r=>{
    const u=new URL(r.request().url()),file=u.pathname.slice(1);
-   if(u.hostname!=='localhost'||!['orders-demo.html','orders-demo.css','orders-model.js','orders-demo.js','signs.js','index.html','data/catalog_v1.json','data/synonyms.json'].includes(file))return r.abort();
+   if(u.hostname!=='localhost'||!['assets/printirk-logo.jpg','orders-demo.html','orders-demo.css','orders-model.js','orders-demo.js','signs.js','index.html','data/catalog_v1.json','data/synonyms.json'].includes(file))return r.abort();
    return r.fulfill({path:path.join(base,file)});
   });
   await p.goto('http://localhost/index.html?view=auto');
