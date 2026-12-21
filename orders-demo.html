@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Текущие заказы · PRINTIRK</title>
   <link rel="icon" type="image/jpeg" href="assets/printirk-logo.jpg">
-  <link rel="stylesheet" href="orders-demo.css?v=irk3b">
-  <script src="orders-model.js?v=irk3a" defer></script>
-  <script src="orders-demo.js?v=irk3a" defer></script>
+  <link rel="stylesheet" href="orders-demo.css?v=irk4">
+  <script src="orders-model.js?v=irk4" defer></script>
+  <script src="orders-demo.js?v=irk4" defer></script>
 </head>
 <body>
   <header class="top">
     <a href="./" class="brand"><img class="logo" src="assets/printirk-logo.jpg" alt="" width="42" height="42">PRINTIRK</a>
-    <strong class="office">Иркутск</strong>
+    <strong class="office" id="office">Иркутск</strong>
     <nav aria-label="Роль сотрудника">
-      <button id="managers">Менеджер</button><button id="workers">Изготовитель</button>
+      <button id="managers">Менеджер</button><button id="workers">Изготовитель</button><button id="admins">Администратор цеха</button>
     </nav>
     <label class="person"><span id="avatar"></span><select id="person" aria-label="Сотрудник"></select></label>
   </header>
@@ -36,6 +36,13 @@
         </nav>
         <input type="search" id="search" aria-label="Поиск">
         <select id="statusFilter" aria-label="Статус"></select>
+      </div>
+      <div id="pickupTools" hidden>
+        <nav aria-label="Очередь выдачи">
+          <button id="waiting">Ожидают выдачи <span></span></button>
+          <button id="issued">Архив выдач <span></span></button>
+        </nav>
+        <select id="pointFilter" aria-label="Место выдачи"></select>
       </div>
       <p id="archiveHint" hidden>Нажмите на имя клиента, чтобы посмотреть все его заказы по Иркутску.</p>
       <div class="scroll"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>

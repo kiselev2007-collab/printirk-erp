@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const {dateIn,nextNumber,mine,assigned,ready,advance,elapsed,complete,closeOrder,missing} = require('../orders-model.js');
 
 function sample() {
-  return {office:'Иркутск', manager:'А', number:'271I', created:'2027-01-01', signed:false, paid:200,
+  return {office:'Иркутск', manager:'А', number:'271I', created:'2027-01-01', signed:false, paymentMethod:'По счёту', paid:200,
     positions:[{amount:500,job:{worker:'Б',phase:'Готово'}}]};
 }
 
@@ -126,20 +126,66 @@ test('Передача меняет зачёт суммы, замещение о
   assert.equal(o.credited,'Б');
 });
 
-test('Межгород: только готовые позиции с выдачей в Иркутске. Факт выдачи не переносит продажу',()=>{
-  const o={...sample(),office:'Шелехов',pickupOffice:'Ангарск',credited:'А'};
-  assert.equal(confirmPickup(o,'Б'),false);
-  o.pickupOffice='Иркутск';
-  o.positions[0].job.phase='Делаю';
-  assert.equal(confirmPickup(o,'Б'),false);
-  o.positions[0].job.phase='Готово';
-  assert.ok(confirmPickup(o,'Б',123));
-  assert.equal(confirmPickup(o,'В',124),false);
-  assert.equal(o.issuedBy,'Б');
-  assert.equal(o.completedAt,123);
-  assert.equal(o.credited,'А');
-  assert.equal(o.manager,'А');
-  assert.equal(o.office,'Шелехов');
-  assert.equal(o.archivedAt,undefined);
-  assert.equal(o.issuedOffice,'Иркутск');
+const {points,offices,workshops,paymentMethods,forPickup,canIssue,pickupList,needsSignature}=require('../orders-model.js');
+const receiver=(point,name='Б')=>({name,point,role:workshops.includes(point)?'admin':'manager'});
+test('Из каждого офиса можно направить в любой другой офис или цех без дубля продажи',()=>{
+  assert.deepEqual(points,['Иркутск','Ангарск','Шелехов','Усолье','Ангарский цех','Иркутский цех']);
+  for (const office of offices) for (const point of points) {
+    const o={...sample(),office,pickupOffice:point,credited:'А',delivery:'Самовывоз'};
+    assert.equal(forPickup(o),point!==office);
+    assert.equal(forPickup({...o,delivery:'Доставка'}),false);
+    if (office===point) continue;
+    assert.equal(complete(o),false);
+    assert.equal(confirmPickup(o,receiver(office),'Наличные'),false);
+    const who=receiver(point);
+    assert.equal(canIssue(o,{...who,role:who.role==='manager'?'admin':'manager'}),false);
+    assert.equal(canIssue(o,{...who,role:'worker'}),false);
+    o.positions[0].job.phase='Делаю';
+    assert.equal(confirmPickup(o,who,'Терминал'),false);
+    o.positions[0].job.phase='Готово';
+    assert.ok(confirmPickup(o,who,'По счёту',false,123));
+    assert.equal(confirmPickup(o,receiver(point,'В'),'Наличные',true,124),false);
+    assert.equal(o.issuedBy,'Б');
+    assert.equal(o.completedAt,123);
+    assert.equal(o.issuedOffice,point);
+    assert.equal(o.issuedRole,who.role);
+    assert.equal(o.credited,'А');
+    assert.equal(o.manager,'А');
+    assert.equal(o.office,office);
+    assert.equal(o.archivedAt,undefined);
+  }
+});
+
+test('Выдача требует явный способ оплаты, только счёт требует подписи',()=>{
+  const who=receiver('Иркутск','А');
+  const o={...sample(),paid:500,paymentMethod:''};
+  for (const m of ['',undefined,'другое']) {
+    assert.equal(confirmPickup(o,who,m),false);
+    assert.equal(o.completedAt,undefined);
+  }
+  for (const method of paymentMethods) {
+    const a={...o,signed:true};
+    assert.ok(confirmPickup(a,who,method,false,100));
+    assert.equal(needsSignature(a),method==='По счёту');
+    assert.equal(a.signed,false);
+    assert.equal(!!a.archivedAt,method!=='По счёту');
+    assert.deepEqual(missing(a),method==='По счёту'?['Нет подписи']:[]);
+  }
+});
+
+test('Архив выдач сразу, у менеджера до оплаты и подписи. Ссылка на один заказ',()=>{
+  const o={...sample(),pickupOffice:'Иркутский цех'},list=[o,sample()];
+  assert.deepEqual(pickupList(list,false),[o]);
+  assert.ok(confirmPickup(o,receiver(o.pickupOffice),'По счёту',false,200));
+  assert.deepEqual(pickupList(list,false),[]);
+  assert.deepEqual(pickupList(list,true,'Ангарский цех'),[]);
+  assert.equal(pickupList(list,true)[0],o);
+  assert.deepEqual(missing(o),['Остаток к оплате','Нет подписи']);
+  o.paid=500;
+  assert.equal(closeOrder(o,300),false);
+  o.signed=true;
+  assert.ok(closeOrder(o,400));
+  assert.equal(o.archivedAt,400);
+  assert.equal(o.completedAt,200);
+  assert.deepEqual(pickupList(list,true),[o]);
 });

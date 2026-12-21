@@ -19,13 +19,29 @@ const IrkutskOrders = (() => {
     return year.slice(-2) + (n + 1) + 'I';
   }
 
+  const offices = ['Иркутск','Ангарск','Шелехов','Усолье'];
+  const workshops = ['Ангарский цех','Иркутский цех'];
+  const points = [...offices,...workshops];
+  const paymentMethods = ['Наличные','Терминал','По счёту','ЮKassa','Перевод'];
+  const needsSignature = o => o.paymentMethod === 'По счёту';
+  const destination = o => o.pickupOffice || o.office;
+  const forPickup = o => offices.includes(o.office) && points.includes(o.pickupOffice) &&
+    o.pickupOffice !== o.office && (!o.delivery || o.delivery==='Самовывоз');
+  const canIssue = (o,actor) => !!actor?.name && !!o && offices.includes(o.office) &&
+    destination(o)===actor.point && (workshops.includes(actor.point) ? actor.role==='admin' :
+      offices.includes(actor.point) && actor.role==='manager') &&
+    (forPickup(o) || (o.office===actor.point && o.manager===actor.name));
+  const pickupList = (orders, past, point='') => orders.filter(o => forPickup(o) &&
+    !!o.completedAt===past && (!point || destination(o)===point));
+
   function missing(order) {
     const reasons = [];
     if (!ready(order)) reasons.push('Изготовление не завершено');
     if (!order.completedAt) reasons.push('Подтвердите выдачу');
     if (!totalOf(order)) reasons.push('Укажите стоимость');
     else if (!paidInFull(order)) reasons.push('Остаток к оплате');
-    if (!order.signed) reasons.push('Нет подписи');
+    if (!paymentMethods.includes(order.paymentMethod)) reasons.push('Укажите способ оплаты');
+    if (needsSignature(order) && !order.signed) reasons.push('Нет подписи');
     return reasons;
   }
 
@@ -34,11 +50,25 @@ const IrkutskOrders = (() => {
     return !!order.archivedAt;
   }
 
-  function complete(order, now = Date.now()) {
-    if (!ready(order) || order.completedAt) return false;
-    order.completedAt = now;
+  // An issue is one event on the original order. Financial closure can happen later.
+  function confirmPickup(order,actor,method,signed=false,now=Date.now()) {
+    if (!canIssue(order,actor) || !ready(order) || order.completedAt || order.archivedAt ||
+        !paymentMethods.includes(method)) return false;
+    order.paymentMethod=method;
+    order.signed=needsSignature(order) && !!signed;
+    order.issuedBy=actor.name;
+    order.issuedOffice=actor.point;
+    order.issuedRole=actor.role;
+    order.completedAt=now;
     closeOrder(order,now);
     return true;
+  }
+
+  function complete(order, now = Date.now()) {
+    // Local orders only. Remote orders must be issued by the employee at the destination.
+    if (destination(order)!==order.office) return false;
+    return confirmPickup(order,{point:order.office,role:'manager',name:order.manager},
+      order.paymentMethod,order.signed,now);
   }
 
   function advance(job, worker, phase, now = Date.now()) {
@@ -152,14 +182,7 @@ const IrkutskOrders = (() => {
     return {byDate,count,latest,sum,paid,interval,since,months,credits,average:count ? Math.round(sum/count) : 0};
   }
 
-  const forPickup = order => order.office !== 'Иркутск' && order.pickupOffice === 'Иркутск';
-  function confirmPickup(order, employee, now=Date.now()) {
-    if (!order || !employee || !forPickup(order) || order.archivedAt || !complete(order,now)) return false;
-    order.issuedBy=employee;
-    order.issuedOffice='Иркутск';
-    return true;
-  }
-
-  return {forPickup,confirmPickup,normalize,phoneDigits,importClients,matchesClient,setAssignment,groupByClient,clientSummary,clientStats,dateIn, totalOf, paidInFull, ready, mine, assigned, nextNumber, missing, closeOrder, complete, advance, elapsed};
+  return {offices,workshops,points,paymentMethods,needsSignature,destination,canIssue,pickupList,
+    forPickup,confirmPickup,normalize,phoneDigits,importClients,matchesClient,setAssignment,groupByClient,clientSummary,clientStats,dateIn, totalOf, paidInFull, ready, mine, assigned, nextNumber, missing, closeOrder, complete, advance, elapsed};
 })();
 if (typeof module !== 'undefined') module.exports = IrkutskOrders;

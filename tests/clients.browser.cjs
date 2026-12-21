@@ -21,7 +21,7 @@ async function test(){
   const close=dialog=>p.click('[data-close="'+dialog+'"]');
   const click=name=>p.locator('[data-action="'+name+'"]:visible').first().click();
   const check=async (sel,re)=>assert.match((await p.innerText(sel)).replace(/\s+/g,' '),re);
-  const key='printirk.orders-demo.irk.v3';
+  const key='printirk.orders-demo.irk.v4';
   const state=()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
   await p.goto(url);
   const logo=p.locator('.brand img');
@@ -110,12 +110,16 @@ async function test(){
   await second.locator('#rows').getByText('Кинотеатр «Искра»',{exact:true}).waitFor();
   await second.locator('[data-action=view-pickup]').first().click();
   await second.waitForSelector('[data-action=issue]');
+  const method=p.locator('#issueForm [name=paymentMethod]');
+  if (await method.count()) await method.selectOption('Терминал');
   await click('issue');
   await second.locator('#orderCard').getByText('Иван М.',{exact:true}).last().waitFor();
   assert.equal(await second.locator('[data-action=issue]').count(),0);
   await p.reload();
   await p.fill('#search',num);
-  await check('#rows',/Выдан.*Иван М./);
+  await p.click('#issued');
+  await p.waitForSelector('#issued[aria-pressed=true]');
+  await check('#rows',/Искра.*Иван М\./);
   const issued=(await state()).orders.find(o=>o.number===num);
   assert.equal(issued.issuedBy,'Иван М.');
   assert.ok(issued.completedAt);
