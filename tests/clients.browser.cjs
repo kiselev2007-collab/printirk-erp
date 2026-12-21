@@ -14,7 +14,7 @@ async function test(){
   p.setDefaultTimeout(5500);
   await context.route('**/*',r=>{
    const u=new URL(r.request().url()),file=u.pathname.slice(1);
-   if(u.hostname!=='localhost'||!['orders-demo.html','orders-demo.css','orders-model.js','orders-demo.js','signs.js','index.html','data/catalog_v1.json','data/synonyms.json'].includes(file))return r.abort();
+   if(u.hostname!=='localhost'||!['assets/printirk-logo.jpg','orders-demo.html','orders-demo.css','orders-model.js','orders-demo.js','signs.js','index.html','data/catalog_v1.json','data/synonyms.json'].includes(file))return r.abort();
    return r.fulfill({path:path.join(base,file)});
   });
   const url='http://localhost/orders-demo.html#manager/0';
@@ -24,6 +24,9 @@ async function test(){
   const key='printirk.orders-demo.irk.v3';
   const state=()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
   await p.goto(url);
+  const logo=p.locator('.brand img');
+  assert.equal(await logo.getAttribute('src'),'assets/printirk-logo.jpg');
+  assert.ok(await logo.evaluate(img=>img.complete && img.naturalWidth>0));
   await p.click('#archive');
   await p.locator('.client-link').filter({hasText:'Маяк'}).first().click();
   await check('#profileBody',/19 600/);

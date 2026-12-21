@@ -23,7 +23,7 @@ button:disabled { cursor: default; opacity: .55; }
 .top, nav, .toolbar, .person, .brand {display:flex; align-items:center}
 .top {gap:22px; padding:12px 3%; background:#fff; border-bottom:1px solid var(--line)}
 .brand {color:#162841; letter-spacing:.035em; font-size:20px; font-weight:900; text-decoration:none; gap:10px}
-.logo {width:24px; height:26px; background:linear-gradient(90deg,#1e66dd 0 29%,transparent 29% 35%,#16bdb4 35% 65%,transparent 65% 71%,#f07a41 71%); transform:skewY(-16deg);border-radius:4px}
+.logo {display:block; width:42px; height:42px; object-fit:contain; flex:none}
 .office {padding-left:20px;border-left:1px solid var(--line);color:var(--muted)}
 .top nav {background:#f0f4fa; border-radius:9px; padding:3px}
 nav button {background:transparent; color:var(--muted); border:none}
@@ -137,7 +137,8 @@ td button:not(.link) {font-size:13px; padding:7px 11px; min-width:85px}
   .heading {flex-wrap:wrap; gap:10px}
   .order-total,.editor-grid {grid-template-columns:1fr}
   #person {max-width:195px}
-  .brand {font-size:16px}
+  .brand {font-size:16px;gap:6px}
+  .logo {width:32px;height:32px}
   .office {font-size:13px}
   .heading button {font-size:13px}
   #statusFilter {max-width:44%}
@@ -189,6 +190,10 @@ tr[data-action] {cursor:pointer}
 }
 @media(max-width:660px){
   #profile {padding:13px}
+  .top {gap:8px}
+  .person {gap:2px}
+  #avatar {width:28px;height:28px}
+  #person {width:auto;max-width:min(36vw,150px);padding-inline:3px}
   .toolbar nav {gap:12px;overflow:auto}
   .toolbar nav button {font-size:13px;white-space:nowrap}
   .toolbar nav span {margin:0;padding:0;background:none;font-size:11px}
