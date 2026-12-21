@@ -70,3 +70,76 @@ test('Полная оплата и подпись без выдачи не за�
   assert.equal(o.archivedAt,20);
   assert.equal(complete(o,30),false);
 });
+
+const {importClients,clientStats,groupByClient,matchesClient,setAssignment,confirmPickup}=require('../orders-model.js');
+
+test('Перенос v2 сохраняет номера, различает однофамильцев и объединяет форматы одного телефона',()=>{
+  const a={...sample(),client:'Тест',contact:'8 (900) 000-00-00'};
+  const b={...a,manager:'В',client:'  тест ',contact:'+7 900 000 00 00',number:'272I'};
+  const c={...a,contact:'79000000001'};
+  let n=0;
+  const list=importClients([a,b,c],()=>String(++n));
+  assert.equal(list.length,2);
+  assert.equal(list[0].owner,'А');
+  assert.equal(a.clientId,b.clientId);
+  assert.notEqual(a.clientId,c.clientId);
+  assert.equal(b.credited,'В');
+  assert.equal(b.number,'272I');
+  assert.ok(matchesClient(list[0],'8(900)0000000'));
+  assert.ok(matchesClient(list[0],'ТЕСТ'));
+});
+
+test('Клиент видит историю всего Иркутска без повторного счёта позиций и черновиков',()=>{
+  const a={...sample(),clientId:'c',created:'2026-11-30',positions:[{amount:110},{amount:190}],archivedAt:55};
+  const b={...a,created:'2026-12-30',archivedAt:null,manager:'В'};
+  const c={...b,created:'2027-01-15',positions:[{amount:600}]};
+  const blank={...c,created:'2027-01-16',positions:[]};
+  const by=groupByClient([blank,b,a,c,{...a,office:'Ангарск'},{...a,clientId:'d'}]);
+  const s=clientStats(by.get('c'),'2027-01-17');
+  assert.equal(s.byDate.length,4);
+  assert.equal(s.count,3);
+  assert.equal(s.sum,1200);
+  assert.equal(s.paid,600);
+  assert.equal(s.average,400);
+  assert.equal(s.since,2);
+  assert.equal(s.interval,23);
+  assert.equal(s.credits.get('В'),900);
+  assert.deepEqual(s.months.map(m=>m.amount),[0,0,0,300,300,600]);
+  assert.equal(clientStats([blank]).since,null);
+  assert.equal(clientStats([a]).interval,null);
+  assert.equal(clientStats([a,{...a}]).interval,0);
+});
+
+test('Передача меняет зачёт суммы, замещение оставляет её владельцу, архив неизменен',()=>{
+  const o={...sample(),clientId:'c'};
+  const client={id:'c',owner:'А'};
+  assert.equal(setAssignment(o,client,'Б',''),false);
+  assert.ok(setAssignment(o,client,'Б','cover'));
+  assert.equal(mine([o],'А').length,0);
+  assert.equal(mine([o],'Б').length,1);
+  assert.equal(clientStats([o]).credits.get('А'),500);
+  assert.ok(setAssignment(o,client,'Б','transfer'));
+  assert.equal(clientStats([o]).credits.get('Б'),500);
+  assert.equal(client.owner,'А');
+  o.archivedAt=1;
+  assert.equal(setAssignment(o,client,'А','owner'),false);
+  assert.equal(o.credited,'Б');
+});
+
+test('Межгород: только готовые позиции с выдачей в Иркутске. Факт выдачи не переносит продажу',()=>{
+  const o={...sample(),office:'Шелехов',pickupOffice:'Ангарск',credited:'А'};
+  assert.equal(confirmPickup(o,'Б'),false);
+  o.pickupOffice='Иркутск';
+  o.positions[0].job.phase='Делаю';
+  assert.equal(confirmPickup(o,'Б'),false);
+  o.positions[0].job.phase='Готово';
+  assert.ok(confirmPickup(o,'Б',123));
+  assert.equal(confirmPickup(o,'В',124),false);
+  assert.equal(o.issuedBy,'Б');
+  assert.equal(o.completedAt,123);
+  assert.equal(o.credited,'А');
+  assert.equal(o.manager,'А');
+  assert.equal(o.office,'Шелехов');
+  assert.equal(o.archivedAt,undefined);
+  assert.equal(o.issuedOffice,'Иркутск');
+});

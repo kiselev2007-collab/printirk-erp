@@ -170,6 +170,8 @@ async function test(){
   await p.click('#newOrder');
   await p.fill('[name=client]','Кофейня «Зерно»');
   await p.click('#editorSubmit');
+  assert.equal(await p.inputValue('#editorFields [name=name]'),'Кофейня «Зерно»');
+  await p.click('#editorSubmit');
   await p.getByText('Из калькулятора',{exact:true}).click();
   const f=p.frameLocator('#calculatorFrame'),spec=f.locator('#orderText'),transfer=f.locator('#useOrderPositions');
   await f.locator('body').waitFor();
