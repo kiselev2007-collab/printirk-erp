@@ -209,3 +209,60 @@ tr[data-action] {cursor:pointer}
   .top nav,.toolbar nav,.profile-intro {min-width:0}
   .profile-intro .actions {gap:4px}
 }
+
+/* Выдача и сводка в личной таблице */
+#pickupTools {display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:10px 18px;background:#fbfcff;border-top:1px solid var(--line)}
+#pickupTools nav {display:flex;gap:4px;padding:3px;background:#eaf0f8;border-radius:9px}
+#pickupTools button {padding:7px 12px;font-size:13px}
+#pickupTools span {margin-left:4px;font-size:12px}
+#pickupTools [aria-pressed="true"] {background:white;color:var(--accent);box-shadow:0 1px 4px #17395721}
+#pointFilter {width:auto;margin-left:auto;min-width:185px}
+td .check {font-size:12px;gap:5px;margin-top:5px}
+td .check input {width:15px;height:15px}
+.packing {margin:15px 0;border-block:1px solid var(--line)}
+.packing>div {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 4px}
+.packing>div+div {border-top:1px solid var(--line)}
+.packing strong {overflow-wrap:anywhere}
+.packing span {flex:none}
+.issue-form,.receipt {padding:14px;border-radius:10px;background:#f1f6fd}
+.receipt {background:#e4f5ee;color:#126446}
+.issue-form .go {display:block;margin:10px 0 0 auto}
+.issue-form .editor-grid {align-items:center}
+.issue-form label strong {color:var(--ink);font-size:15px}
+.order-card .actions {align-items:center}
+#person {max-width:270px}
+#details:has(.issue-form),#details:has(.packing) {width:min(670px,calc(100% - 24px))}
+@media(max-width:1100px){
+  .top {gap:12px;flex-wrap:wrap}
+  #pickupTools {padding:10px}
+}
+@media(max-width:760px){
+  .top {gap:8px}
+  .top nav button {font-size:12px;white-space:nowrap;padding:8px 5px}
+  #person {max-width:39vw}
+  #pickupTools nav {width:100%}
+  #pickupTools button {flex:1;padding:7px 3px}
+  #pointFilter {width:100%}
+  .issue-form .go {width:100%}
+}
+.toolbar.receiving {padding:12px 18px}
+.toolbar.receiving #search {flex:1}
+@media(max-width:660px){
+  .toolbar.receiving {padding:10px}
+  .top nav button {white-space:normal}
+  .issue-list thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .issue-list,.issue-list tbody {display:block}
+  .issue-list tr[data-id] {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:10px 12px;gap:3px 10px;border-top:1px solid var(--line)}
+  .issue-list tr[data-id] td {padding:0;border:0;box-shadow:none;white-space:normal;min-width:0;font-size:13px;overflow-wrap:anywhere}
+  .issue-list tr[data-id] td:first-child {position:static}
+  .issue-list tr[data-id] td:nth-child(2) {grid-row:2;grid-column:1}
+  .issue-list tr[data-id] td:nth-child(3) {grid-row:3;grid-column:1/-1}
+  .issue-list tr[data-id] td:nth-child(6) {grid-row:2;grid-column:2;text-align:right;font-size:12px;color:var(--muted)}
+  .issue-list tr[data-id] td:nth-child(7) {grid-row:1;grid-column:2;text-align:right;font-size:12px}
+  .issue-list tr[data-id] td.origin,.issue-list tr[data-id] td.destination {font-size:12px;color:var(--muted);padding-top:4px}
+  .issue-list .origin::before {content:"Оформлен · "}
+  .issue-list .destination::before {content:"Выдача · "}
+  .issue-list .destination {text-align:right}
+  .issue-list .deadline::before {content:"Срок · "}
+  .issue-list button.go {padding:4px 9px}
+}
