@@ -121,8 +121,13 @@ function initialize() {
       }
     } catch { storageWarning(); }
   }
+  const fresh=!orders;
   orders ??= fixture();
   clients=importClients(orders,uid);
+  if (fresh) {
+    const cafe=clients.find(c=>c.name==='Кофейня «Утро»');
+    if (cafe) Object.assign(cafe,{phone:'70000000001',email:'utro@example.test'});
+  }
   orders.push(...pickupExamples());
   persist();
 }
@@ -259,7 +264,29 @@ function finish(o) {
   if (o.completedAt || !ready(o)) return '';
   return forPickup(o) ? action('К выдаче ↗','to-pickup',o.id,'link') : action('Выдать','prepare',o.id,'go');
 }
+function clientLinks(c) {
+  if (!c) return '';
+  const phone=phoneDigits(c.phone);
+  const label=phone.replace(/^7(\d{3})(\d{3})(\d{2})(\d{2})$/,'+7 ($1) $2-$3-$4');
+  const links=[];
+  if (phone) links.push('<a href="tel:+'+esc(phone)+'">'+esc(label)+'</a>');
+  if (c.email) links.push('<a href="mailto:'+esc(encodeURIComponent(c.email).replace('%40','@'))+'">'+esc(c.email)+'</a>');
+  return links.join('');
+}
+function orderSpecificContact(o) {
+  // В старых заказах в contact хранился либо снимок справочника, либо контакт, введённый вручную.
+  if (o.orderContact!=null) return o.orderContact;
+  const c=clientById(o.clientId);
+  return c && o.contact && o.contact!==contacts(c) ? o.contact : '';
+}
+function cardContacts(o,readonly) {
+  const c=clientById(o.clientId);
+  if (!c) return esc(o.contact||'');
+  return (c.contact?'<span>'+esc(c.contact)+'</span>':'')+clientLinks(c)+
+    (readonly?'':action(c.phone||c.email?'Контакты клиента':'Указать контакты','edit-client',c.id,'link'));
+}
 function managerRow({order:o}) {
+  const links=clientLinks(clientById(o.clientId));
   const unpaid=totalOf(o)-o.paid;
   const state=orderState(o);
   const openIssue=ready(o) && !o.completedAt;
@@ -267,6 +294,7 @@ function managerRow({order:o}) {
   const payment=totalOf(o) ? (unpaid>0 ? '<span class="warning">Осталось '+money(unpaid)+'</span>' : 'Оплачен') : '—';
   return '<tr data-id="'+esc(o.id)+'"><td>'+action(o.number,'open',o.id,'link')+'</td><td class="wrap">'+
     (archive?action(o.client,'profile',o.clientId,'link client-link'):'<strong>'+esc(o.client)+'</strong>')+
+    (links?'<small class="row-contacts">'+links+'</small>':'')+
     (assignmentLabel(o)?'<small>'+assignmentLabel(o)+' · зачёт '+esc(o.credited)+'</small>':'')+'</td>'+
     '<td class="wrap">'+itemLabels(o)+'</td><td>'+due(o)+'<small>'+esc(receivedAt(o))+'</small></td>'+
     '<td><strong>'+money(totalOf(o))+'</strong><small>'+payment+(method?' · '+esc(method):'')+'</small>'+
@@ -432,8 +460,12 @@ function render() {
   if (get('details').open) {
     const o=selected();
     const active=get('issueForm');
+    const form=get('orderFields');
     if (!o) get('details').close();
-    else if (!active || active.orderSnapshot!==JSON.stringify(o)) renderCard(o);
+    else if (form?.dirty && o.id===form.orderId && !o.archivedAt && o.manager===person) {
+      get('cardContacts').innerHTML=cardContacts(o,false);
+      if (form.orderSnapshot!==JSON.stringify(o)) flagConflict(form);
+    } else if (!active || active.orderSnapshot!==JSON.stringify(o)) renderCard(o);
   }
   if (get('editor').open && editing?.mode==='new-order') renderPicker();
 }
@@ -453,7 +485,8 @@ function renderOrders() {
     const {order:o,position:p} = r;
     if (!!end(r)!==archive) return false;
     const fields = worker ? [o.number,p.name,p.job.spec] : [o.number,o.client,receivedAt(o),...o.positions.map(x=>x.name)];
-    if (!fields.join(' ').toLowerCase().includes(q)) return false;
+    if (!fields.join(' ').toLowerCase().includes(q) &&
+        (worker || !matchesClient(clientById(o.clientId)||{},q))) return false;
     if (!status) return true;
     if (worker) return p.job.phase===status;
     if (status==='Не оплачено полностью') return !paidInFull(o);
@@ -540,37 +573,155 @@ function renderPickupCard(o) {
     };
   }
 }
+const deliveries=['Самовывоз','Доставка','Доставка и монтаж'];
+function orderFields(o) {
+  const locked=o.completedAt?'disabled':'';
+  return '<form id="orderFields" class="order-fields">'+
+    '<div class="settlement"><div class="total-value">Сумма заказа<strong>'+money(totalOf(o))+'</strong></div>'+
+    textField('paid','Оплачено, ₽',o.paid/100,'type="number" inputmode="decimal" min="0" max="100000000" step="0.01" required')+
+    paymentFields(o)+
+    '<div class="total-value balance" aria-live="polite"><span id="balanceLabel">К оплате</span><strong id="balance"></strong></div></div>'+
+    '<div class="fulfilment">'+
+    textField('due','Срок выдачи',o.due,'type="date" required '+locked)+
+    '<label>Способ получения<select name="delivery" '+locked+'>'+options(deliveries,o.delivery)+'</select></label>'+
+    '<label data-point '+(o.delivery==='Самовывоз'?'':'hidden')+'>Место выдачи<select name="pickupOffice" '+locked+'>'+
+      options(points,destination(o))+'</select></label></div>'+
+    '<div class="order-extras">'+
+      '<label>Комментарий<textarea name="notes" rows="1" maxlength="1600" placeholder="Добавить комментарий">'+esc(o.notes)+'</textarea></label>'+
+      textField('orderContact','Контакт для этого заказа',orderSpecificContact(o),'maxlength="350" placeholder="Если отличается от карточки клиента"')+
+    '</div>'+
+    (o.completedAt?'<p class="notes">Для архива осталось — '+esc(reason(o))+'</p>':'')+
+    '<div class="inline-save" hidden><span role="status" id="orderNotice"></span><div class="actions">'+
+      '<button type="button" id="undoOrder">Отменить</button><button type="submit" class="primary" id="saveOrder">Сохранить</button>'+
+    '</div></div></form>';
+}
+
+function flagConflict(form) {
+  form.stale=true;
+  get('orderNotice').textContent='Заказ изменён в другой вкладке. Обновите карточку перед правкой.';
+  get('undoOrder').textContent='Обновить карточку';
+  get('saveOrder').disabled=true;
+}
+function pendingOrderEdits() {
+  const form=get('orderFields');
+  if (!form?.dirty) return false;
+  if (!form.stale) get('orderNotice').textContent='Сначала сохраните или отмените изменения.';
+  get('orderNotice').scrollIntoView({block:'nearest'});
+  return true;
+}
+get('details').addEventListener('cancel',event=>{
+  if (pendingOrderEdits()) event.preventDefault();
+});
+get('details').addEventListener('close',()=>{
+  if (!get('details').open) get('orderCard').replaceChildren();
+});
+
+function bindOrderFields(o) {
+  const form=get('orderFields');
+  const field=name=>form.elements.namedItem(name);
+  if (o.notes?.length>40 || o.notes?.includes('\n')) field('notes').setAttribute('data-long','');
+  const base=JSON.stringify(o);
+  form.orderId=o.id;
+  form.orderSnapshot=base;
+  const values=()=>JSON.stringify(Array.from(new FormData(form)));
+  const total=totalOf(o);
+  function preview() {
+    const invoice=(field('paymentMethod')?.value ?? o.paymentMethod)==='По счёту';
+    form.querySelector('[data-docs]').hidden=!invoice;
+    field('signed').disabled=!invoice;
+    const self=field('delivery').value==='Самовывоз';
+    form.querySelector('[data-point]').hidden=!self;
+    field('pickupOffice').disabled=!!o.completedAt || !self;
+    const input=field('paid');
+    const remaining=total-Math.round(input.valueAsNumber*100);
+    get('balanceLabel').textContent=remaining<0?'Переплата':'К оплате';
+    get('balance').textContent=input.validity.valid?money(Math.abs(remaining)):'—';
+  }
+  preview();
+  const initial=values();
+  form.oninput=form.onchange=()=>{
+    preview();
+    form.dirty=!!form.stale || initial!==values() || !field('paid').validity.valid;
+    form.querySelector('.inline-save').hidden=!form.dirty;
+    if (!form.stale) get('orderNotice').textContent='Изменения не сохранены';
+    get('cardFeedback').hidden=true;
+  };
+  get('undoOrder').onclick=()=>{ notify('');renderCard(selected()); };
+  form.onsubmit=e=>{
+    e.preventDefault();
+    if (!form.dirty || form.stale) return;
+    const data=new FormData(form);
+    const paid=priceFromForm(data.get('paid'));
+    const method=field('paymentMethod')?field('paymentMethod').value:o.paymentMethod;
+    const delivery=field('delivery').value;
+    const point=field('pickupOffice').value;
+    if (paid===null || ((method || o.completedAt) && !paymentMethods.includes(method)) ||
+      !deliveries.includes(delivery) || (delivery==='Самовывоз' && !points.includes(point))) {
+      get('orderNotice').textContent='Проверьте оплату и способ получения.';
+      return;
+    }
+    get('saveOrder').disabled=true;
+    change(()=>{
+      if (!form.isConnected || selectedId!==o.id || pickup || worker) return;
+      const current=findOrder(o.id);
+      if (!current || current.archivedAt || JSON.stringify(current)!==base) {
+        render();
+        if (form.isConnected) flagConflict(form);
+        return;
+      }
+      current.paid=paid;
+      current.paymentMethod=method;
+      current.signed=needsSignature(current) && data.has('signed');
+      current.notes=data.get('notes').trim();
+      current.orderContact=data.get('orderContact').trim();
+      if (!current.completedAt) {
+        current.due=data.get('due');
+        current.delivery=delivery;
+        if (delivery==='Самовывоз' && point!==current.office) current.pickupOffice=point;
+        else delete current.pickupOffice;
+      }
+      form.dirty=false;
+      saveOrder(current,'Изменения сохранены.');
+    });
+  };
+}
+
 function renderCard(order) {
-  const card = get('orderCard');
+  const card=get('orderCard');
   if (!order) {
-    card.innerHTML = '<p class="empty">Выберите заказ из списка.</p>';
+    card.innerHTML='<p class="empty">Выберите заказ из списка.</p>';
     return;
   }
   if (pickup) return renderPickupCard(order);
   const readonly=order.manager!==person || !!order.archivedAt;
-  const info = [['Менеджер',order.manager],['Принят',displayDate(order.created)],
-    ['Срок выдачи',displayDate(order.due)], ['Получение',receivedAt(order)],
-    ['Способ оплаты',order.paymentMethod||'Не выбран']];
-  if (readonly && needsSignature(order)) info.push(['Документы',order.signed?'Подписаны':'Нет подписи']);
+  const info=[];
+  if (readonly) {
+    info.push(['Срок выдачи',displayDate(order.due)],['Получение',receivedAt(order)],
+      ['Способ оплаты',order.paymentMethod||'Не выбран']);
+    if (needsSignature(order)) info.push(['Документы',order.signed?'Подписаны':'Нет подписи']);
+    const contact=orderSpecificContact(order);
+    if (contact) info.push(['Контакт заказа',contact]);
+    if (order.credited && order.credited!==order.manager) info.push(['Зачёт суммы',order.credited]);
+  }
   if (order.issuedBy) info.push(['Выдал',order.issuedBy+' · '+order.issuedOffice],['Дата выдачи',stamp(order.completedAt)]);
-  if (readonly && order.credited && order.credited!==order.manager) info.push(['Зачёт суммы',order.credited]);
-  if (order.contact) info.push(['Контакт',order.contact]);
-  get('detailTitle').textContent = 'Заказ ' + order.number;
   if (order.archivedAt) info.push(['В архиве с',stamp(order.archivedAt)]);
-  const sum = totalOf(order);
-  const note=!readonly && order.completedAt ? 'Для архива осталось — '+reason(order) : '';
-  card.innerHTML = '<div class="card-actions"><div><h2>' + esc(order.client) +
-    '</h2></div><div class="actions">' + pill(orderState(order)) + (readonly ? '' : action('Изменить заказ', 'edit-order', order.id)) +
-    (!readonly ? finish(order) : '') + '</div></div>'+metaGrid(info)+
-    assignmentPanel(order) + (order.notes ? '<p class="notes">' + esc(order.notes) + '</p>' : '') +
-    '<div class="position-heading"><h2>Позиции (' + order.positions.length + ')</h2><div class="actions">' +
-    (!readonly && !order.completedAt && order.assignment!=='pending' ? action('+ Вручную', 'add-position', order.id) + action('Из калькулятора', 'calculate', order.id, 'primary') : '') +
-    '</div></div>' + (order.positions.map(position => renderPosition(order, position, readonly)).join('') ||
-      '<p class="empty">Добавьте позицию вручную или из калькулятора.</p>') +
-    '<dl class="order-total"><div><dt>Сумма заказа</dt><dd>' + money(sum) + '</dd></div><div><dt>Оплата</dt><dd>' +
-    money(order.paid) + ' ' + pill(paymentState(order)) + '</dd></div><div><dt>К оплате</dt><dd>' +
-    money(Math.max(0, sum - order.paid)) + '</dd></div></dl>' + (!readonly && (needsSignature(order) || note) ?
-      '<div class="notes row-head">'+check(order)+esc(note)+'</div>':'');
+  const sum=totalOf(order);
+  get('detailTitle').textContent='Заказ '+order.number;
+  card.innerHTML='<div class="card-actions"><div><h2>'+esc(order.client)+'</h2>'+
+    '<div id="cardContacts">'+cardContacts(order,readonly)+'</div></div><div class="actions">'+
+    pill(orderState(order))+(readonly?'':finish(order))+'</div></div>'+
+    '<div class="order-origin">Принят '+displayDate(order.created)+' · Менеджер '+esc(order.manager)+'</div>'+
+    (info.length?metaGrid(info):'')+assignmentPanel(order)+
+    (readonly && order.notes?'<p class="notes">'+esc(order.notes)+'</p>':'')+
+    '<div class="position-heading"><h2>Позиции ('+order.positions.length+')</h2><div class="actions">'+
+    (!readonly && !order.completedAt && order.assignment!=='pending' ? action('+ Вручную','add-position',order.id)+
+      action('Из калькулятора','calculate',order.id,'primary'):'')+'</div></div>'+
+    (order.positions.map(position=>renderPosition(order,position,readonly)).join('') ||
+      '<p class="empty">Добавьте позицию вручную или из калькулятора.</p>')+
+    (readonly?'<dl class="order-total"><div><dt>Сумма заказа</dt><dd>'+money(sum)+'</dd></div><div><dt>Оплачено</dt><dd>'+
+      money(order.paid)+' '+pill(paymentState(order))+'</dd></div><div><dt>К оплате</dt><dd>'+
+      money(Math.max(0,sum-order.paid))+'</dd></div></dl>':orderFields(order));
+  if (!readonly) bindOrderFields(order);
 }
 
 function save(message) {
@@ -644,7 +795,7 @@ function startOrder(c) {
   if (worker || !c) return;
   const created=dateIn(0);
   const o={id:uid(),number:nextNumber(orders,created),created,positions:[],office:'Иркутск',manager:person,
-    clientId:c.id,client:c.name,contact:contacts(c),due:dateIn(2),delivery:'Самовывоз',paid:0,signed:false};
+    clientId:c.id,client:c.name,contact:contacts(c),orderContact:'',due:dateIn(2),delivery:'Самовывоз',paid:0,signed:false};
   if (person===c.owner) setAssignment(o,c,person,'owner');
   else o.assignment='pending';
   orders.unshift(o);
@@ -679,6 +830,11 @@ function saveClient(value) {
   const current=clientById(editing.clientId);
   if (editing.clientId && !current) return editorError('Не удалось найти клиента.');
   const c=current || {id:uid(),created:dateIn(0)};
+  if (current) {
+    for (const o of orders) {
+      if (o.clientId===c.id && o.contact && o.orderContact==null) o.orderContact=orderSpecificContact(o);
+    }
+  }
   Object.assign(c,data);
   if (!current) clients.push(c);
   if (editing.forOrder) return startOrder(c);
@@ -722,24 +878,11 @@ function startAssignment(o) {
 
 function openEditor(mode, order, position) {
   editing = {mode, id:order?.id, positionId:position?.id};
-  const titles = {'edit-order':'Изменить заказ',
-    'add-position':'Новая позиция', 'edit-position':'Изменить позицию', send:'Передать позицию в цех'};
+  const titles = {'add-position':'Новая позиция', 'edit-position':'Изменить позицию', send:'Передать позицию в цех'};
   get('editorTitle').textContent = titles[mode];
   get('editorSubmit').textContent = mode === 'send' ? 'Передать' : 'Сохранить';
   get('editorError').hidden = true;
-  if (mode==='edit-order') {
-    editing.snapshot=JSON.stringify(order);
-    const locked=order.completedAt?'disabled':'';
-    get('editorFields').innerHTML = '<p class="full"><strong>'+esc(order.client)+'</strong> · '+esc(person)+'</p>'+
-      textField('contact','Контакт для заказа',order.contact,'maxlength="350"','full') +
-      textField('due','Срок выдачи',order?.due || dateIn(2),'required type="date"') +
-      textField('paid','Оплачено, ₽',(order?.paid || 0) / 100,'type="number" min="0" max="100000000" step=".01" required') +
-      '<label>Получение<select name="delivery" '+locked+'>'+options(['Самовывоз','Доставка','Доставка и монтаж'],order.delivery)+'</select></label>'+
-      '<label data-point '+(order.delivery==='Самовывоз'?'':'hidden')+'>Место выдачи<select name="pickupOffice" '+locked+'>'+
-        options(points,destination(order))+'</select></label>'+
-      paymentFields(order)+
-      textarea('notes','Комментарий',order?.notes);
-  } else if (mode === 'send') {
+  if (mode === 'send') {
     get('editorFields').innerHTML = '<p class="full"><strong>' + esc(position.name) + '</strong> · ' +
       esc(position.quantity) + ' шт. · ' + numberOf(order) + '</p>' +
       selectField('route','Изготовитель и участок',routes,'','<option value="">Выберите сотрудника</option>') +
@@ -780,7 +923,7 @@ get('editorForm').addEventListener('submit', event => {
 
 function submitEdit(value) {
   if (editing.mode==='new-client' || editing.mode==='edit-client') return saveClient(value);
-  let order = findOrder(editing.id);
+  const order = findOrder(editing.id);
   const position = findPosition(order, editing.positionId);
   if (order?.archivedAt) return editorError('Заказ уже в архиве.');
   let message = 'Изменения сохранены.';
@@ -790,46 +933,28 @@ function submitEdit(value) {
     if (order.manager!==person) get('details').close();
     return save('Заказ '+order.number+' ведёт '+order.manager+'. Сумма засчитывается · '+order.credited+'.');
   }
-  if (editing.mode==='edit-order') {
-    const paid = priceFromForm(value('paid'));
-    if (paid === null) return editorError('Проверьте сумму оплаты.');
-    if (!order) return editorError('Заказ уже недоступен.');
-    if (editing.snapshot!==JSON.stringify(order)) return editorError('Заказ изменён в другой вкладке. Закройте форму и откройте заказ заново.');
-    const delivery=order.completedAt?order.delivery:value('delivery');
-    const destinationName=order.completedAt?destination(order):value('pickupOffice');
-    const method=order.completedAt && order.paymentMethod ? order.paymentMethod : value('paymentMethod');
-    if ((method || order.completedAt) && !paymentMethods.includes(method)) return editorError('Укажите способ оплаты.');
-    if (delivery==='Самовывоз' && !points.includes(destinationName)) return editorError('Выберите место выдачи.');
-    Object.assign(order, {contact:value('contact'), due:value('due'),paid,delivery,
-      paymentMethod:method,signed:method==='По счёту' && !!value('signed'),notes:value('notes')});
-    if (!order.completedAt) {
-      if (delivery==='Самовывоз' && destinationName!==order.office) order.pickupOffice=destinationName;
-      else delete order.pickupOffice;
+  if (!order || order.completedAt) return editorError('Заказ недоступен для изменений.');
+  const mockup = testLink(value('mockup'));
+  if (value('mockup') && !mockup) return editorError('Укажите ссылку на макет с http:// или https://.');
+  if (editing.mode === 'send') {
+    if (!position) return editorError('Позиция уже недоступна.');
+    if (position.job) {
+      get('editor').close();
+      return save('Задание уже есть в очереди цеха.');
     }
+    if (!routes.includes(value('route')) || !value('spec')) return editorError('Выберите участок и заполните ТЗ.');
+    position.job = {id:uid(), worker:value('route'), spec:value('spec'), mockup, phase:'Передано'};
+    message = 'Позиция передана — ' + value('route') + '.';
   } else {
-    if (!order || order.completedAt) return editorError('Заказ недоступен для изменений.');
-    const mockup = testLink(value('mockup'));
-    if (value('mockup') && !mockup) return editorError('Укажите ссылку на макет с http:// или https://.');
-    if (editing.mode === 'send') {
-      if (!position) return editorError('Позиция уже недоступна.');
-      if (position.job) {
-        get('editor').close();
-        return save('Задание уже есть в очереди цеха.');
-      }
-      if (!routes.includes(value('route')) || !value('spec')) return editorError('Выберите участок и заполните ТЗ.');
-      position.job = {id:uid(), worker:value('route'), spec:value('spec'), mockup, phase:'Передано'};
-      message = 'Позиция передана — ' + value('route') + '.';
-    } else {
-      if (editing.mode === 'edit-position' && (!position || position.job)) return editorError('Позиция уже передана или недоступна.');
-      const quantity = Number(value('quantity'));
-      const amount = priceFromForm(value('amount'));
-      if (!value('name') || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000 || amount === null) {
-        return editorError('Укажите название, количество и стоимость.');
-      }
-      const values = {name:value('name'), quantity, amount, spec:value('spec'), mockup};
-      if (position) Object.assign(position, values);
-      else order.positions.push({id:uid(), ...values});
+    if (editing.mode === 'edit-position' && (!position || position.job)) return editorError('Позиция уже передана или недоступна.');
+    const quantity = Number(value('quantity'));
+    const amount = priceFromForm(value('amount'));
+    if (!value('name') || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000 || amount === null) {
+      return editorError('Укажите название, количество и стоимость.');
     }
+    const values = {name:value('name'), quantity, amount, spec:value('spec'), mockup};
+    if (position) Object.assign(position, values);
+    else order.positions.push({id:uid(), ...values});
   }
   selectedId = order.id;
   get('editor').close();
@@ -879,15 +1004,12 @@ window.addEventListener('message', event => {
 
 document.addEventListener('change', event => {
   const field=event.target;
+  if (field.form?.id==='orderFields') return;
   if (field.name==='paymentMethod') {
     const docs=field.form.querySelector('[data-docs]');
     const show=field.value==='По счёту';
     docs.hidden=!show;
     docs.querySelector('input').disabled=!show;
-    return;
-  }
-  if (field.name==='delivery') {
-    field.form.querySelector('[data-point]').hidden=field.value!=='Самовывоз';
     return;
   }
   const id = field.dataset.sign;
@@ -907,6 +1029,8 @@ document.addEventListener('click', event => {
   const row = event.target.closest('tr[data-id]');
   if (!button && !row) return;
   const {close, action:name, id} = (button || row).dataset;
+  if ((close==='details' || (button && get('orderCard').contains(button) && !button.closest('#orderFields'))) &&
+      pendingOrderEdits()) return;
   if (close) return get(close).close();
   if (worker && (name==='start' || name==='stop')) {
     return change(() => {
@@ -964,7 +1088,6 @@ document.addEventListener('click', event => {
   const order = findOrder(selectedId);
   if (!order || order.archivedAt) return;
   const position = findPosition(order,id);
-  if (name==='edit-order') return openEditor(name,order);
   if (order.completedAt) return;
   if (name==='add-position') return openEditor(name,order);
   if (name==='calculate') return openCalculator(order);

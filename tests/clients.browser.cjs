@@ -34,7 +34,7 @@ async function test(){
   assert.equal(await p.locator('.month').count(),6);
   await p.locator('.history tr').filter({hasText:'Иван М.'}).first().click();
   await check('#details',/Иван М./);
-  assert.equal(await p.locator('#orderCard [data-action=edit-order]').count(),0);
+  assert.equal(await p.locator('#orderFields').count(),0);
   await close('details'); await close('profile');
   await p.click('#clients');
   await p.click('#newClient');
@@ -67,10 +67,45 @@ async function test(){
   await p.waitForSelector('#details[open]');
   await check('#details',/Тест <центр>/);
   await check('#details',/demo@example.test/);
+  assert.equal(await p.locator('#cardContacts a[href="tel:+79000000001"]').count(),1);
+  assert.equal(await p.locator('#cardContacts a[href="mailto:demo@example.test"]').count(),1);
+  await p.click('#cardContacts [data-action=edit-client]');
+  await p.fill('#editor [name=email]','updated@example.test');
+  await p.click('#editorSubmit');
+  await p.locator('#cardContacts a[href="mailto:updated@example.test"]').waitFor();
+  assert.equal(await p.inputValue('#orderFields [name=orderContact]'),'');
+  assert.doesNotMatch(await p.innerText('#orderCard'),/Изменить заказ|demo@example/);
   await click('add-position');
   await p.fill('[name=name]','Плакат');
   await p.fill('[name=amount]','1550');
   await p.click('#editorSubmit');
+  const field=name=>p.locator('#orderFields [name='+name+']');
+  await field('paid').fill('-10');
+  await p.click('#saveOrder');
+  assert.equal((await state()).orders[0].paid,0);
+  await p.keyboard.press('Escape');
+  assert.ok(await p.isVisible('#orderFields'));
+  await p.click('#undoOrder');
+  assert.equal(await field('paid').inputValue(),'0');
+  await field('paid').fill('300.25');
+  await check('#balance',/1 249,75/);
+  await field('paymentMethod').selectOption('Терминал');
+  await field('due').fill('2027-02-10');
+  await field('delivery').selectOption('Доставка и монтаж');
+  assert.equal(await field('pickupOffice').isVisible(),false);
+  assert.equal(await field('signed').isVisible(),false);
+  await field('orderContact').fill('Приёмка');
+  await field('notes').fill('Позвонить заранее');
+  await p.click('#saveOrder');
+  await p.waitForSelector('#saveOrder',{state:'hidden'});
+  const updated=(await state()).orders[0];
+  assert.equal(updated.paid,30025);
+  assert.equal(updated.paymentMethod,'Терминал');
+  assert.equal(updated.due,'2027-02-10');
+  assert.equal(updated.delivery,'Доставка и монтаж');
+  assert.equal(updated.pickupOffice,undefined);
+  assert.equal(updated.notes,'Позвонить заранее');
+  assert.equal(updated.orderContact,'Приёмка');
   await click('assign');
   await p.selectOption('[name=manager]','Иван М.');
   await p.selectOption('[name=mode]','cover');
@@ -80,12 +115,31 @@ async function test(){
   assert.equal(o.manager,'Иван М.');
   assert.equal(o.credited,'Анна К.');
   await p.selectOption('#person','Иван М.');
+  await check('#rows',/updated@example.test/);
   await p.locator('#rows').getByText('Тест <центр>',{exact:true}).click();
+  await check('#balance',/1 249,75/);
+  assert.equal(await field('orderContact').inputValue(),'Приёмка');
   await click('assign');
   await p.selectOption('[name=mode]','transfer');
   await p.click('#editorSubmit');
   await p.waitForSelector('#editor',{state:'hidden'});
   assert.equal((await state()).orders[0].credited,'Иван М.');
+  await close('details');
+  // Before inline editing the optional contact replaced the default snapshot in contact.
+  await p.evaluate(k=>{
+    const data=JSON.parse(localStorage.getItem(k)),order=data.orders[0];
+    delete order.orderContact;
+    order.contact='Получатель у входа';
+    localStorage.setItem(k,JSON.stringify(data));
+  },key);
+  await p.reload();
+  await p.locator('#rows').getByText('Тест <центр>',{exact:true}).click();
+  assert.equal(await field('orderContact').inputValue(),'Получатель у входа');
+  await p.click('#cardContacts [data-action=edit-client]');
+  await p.fill('#editor [name=phone]','8 (900) 000-00-02');
+  await p.click('#editorSubmit');
+  await p.locator('#cardContacts a[href="tel:+79000000002"]').waitFor();
+  assert.equal(await field('orderContact').inputValue(),'Получатель у входа');
   await close('details');
   await p.click('#newOrder');
   await p.fill('[name=client]','Тест <центр>');
@@ -128,12 +182,13 @@ async function test(){
   await p.click('#workers');
   await p.waitForSelector('#clients',{state:'hidden'});
   assert.equal(await p.locator('#pickup').isVisible(),false);
-  assert.doesNotMatch(await p.innerText('body'),/Тест <центр>|demo@example|Искра|₽/);
+  assert.doesNotMatch(await p.innerText('body'),/Тест <центр>|updated@example|Искра|₽/);
   await second.close();
   // Simulate a browser upgraded from v2. Migrate without modifying the original record.
   await p.evaluate(k=>{
     const old=JSON.parse(localStorage.getItem(k)).orders.filter(o=>o.office==='Иркутск').slice(0,2);
-    old.forEach(o=>{delete o.clientId;delete o.credited});
+    // v2 grouped matching name + contact snapshots before directory IDs existed.
+    old.forEach(o=>{delete o.clientId;delete o.credited;delete o.orderContact;o.contact='79000000002'});
     localStorage.setItem('printirk.orders-demo.irk.v2',JSON.stringify(old));
     localStorage.removeItem(k);
   },key);
@@ -146,7 +201,7 @@ async function test(){
   assert.equal(migrated.orders[0].clientId,migrated.orders[1].clientId);
   assert.ok(await p.evaluate(()=>localStorage.getItem('printirk.orders-demo.irk.v2')));
   assert.deepEqual(errors,[]);
-  console.log('OK: directory, stats, new order, assignment, pickup in two tabs, migration');
+  console.log('OK: contacts, inline fields, outstanding balance, directory, stats, new order, assignment, pickup in two tabs, migration');
  } finally {await browser.close()}
 }
 test().catch(e=>{console.error(e);process.exitCode=1});
