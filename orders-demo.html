@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Текущие заказы · PRINTIRK</title>
   <link rel="icon" type="image/jpeg" href="assets/printirk-logo.jpg">
-  <link rel="stylesheet" href="orders-demo.css?v=irk5">
-  <script src="orders-model.js?v=irk5" defer></script>
-  <script src="orders-demo.js?v=irk5" defer></script>
+  <link rel="stylesheet" href="orders-demo.css?v=irk6">
+  <script src="orders-model.js?v=irk6" defer></script>
+  <script src="orders-demo.js?v=irk6" defer></script>
 </head>
 <body>
   <header class="top">
@@ -32,17 +32,21 @@
           <button id="current">Текущие <span></span></button>
           <button id="archive">Архив <span></span></button>
           <button id="clients" hidden>Клиенты <span></span></button>
-          <button id="pickup" hidden>Выдача <span></span></button>
+          <button id="pickup" hidden>Все заказы <span></span></button>
         </nav>
         <input type="search" id="search" aria-label="Поиск">
         <select id="statusFilter" aria-label="Статус"></select>
       </div>
       <div id="pickupTools" hidden>
-        <nav aria-label="Очередь выдачи">
-          <button id="waiting">Ожидают выдачи <span></span></button>
+        <nav aria-label="Заказы и выдача">
+          <button id="waiting"><b>В работе</b> <span></span></button>
+          <button id="localReady" hidden>Готовы здесь <span></span></button>
           <button id="issued">Архив выдач <span></span></button>
         </nav>
-        <select id="pointFilter" aria-label="Место выдачи"></select>
+        <div class="register-filters">
+          <select id="originFilter" aria-label="Офис заказа"></select>
+          <select id="pointFilter" aria-label="Место выдачи"></select>
+        </div>
       </div>
       <p id="archiveHint" hidden>Нажмите на имя клиента, чтобы посмотреть все его заказы по Иркутску.</p>
       <div class="scroll"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>

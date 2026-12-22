@@ -25,14 +25,53 @@ const IrkutskOrders = (() => {
   const paymentMethods = ['Наличные','Терминал','По счёту','ЮKassa','Перевод'];
   const needsSignature = o => o.paymentMethod === 'По счёту';
   const destination = o => o.pickupOffice || o.office;
+  const selfPickup = o => !o.delivery || o.delivery==='Самовывоз';
   const forPickup = o => offices.includes(o.office) && points.includes(o.pickupOffice) &&
-    o.pickupOffice !== o.office && (!o.delivery || o.delivery==='Самовывоз');
-  const canIssue = (o,actor) => !!actor?.name && !!o && offices.includes(o.office) &&
-    destination(o)===actor.point && (workshops.includes(actor.point) ? actor.role==='admin' :
-      offices.includes(actor.point) && actor.role==='manager') &&
-    (forPickup(o) || (o.office===actor.point && o.manager===actor.name));
-  const pickupList = (orders, past, point='') => orders.filter(o => forPickup(o) &&
-    !!o.completedAt===past && (!point || destination(o)===point));
+    o.pickupOffice !== o.office && selfPickup(o);
+  const issued = o => !!(o.completedAt || o.archivedAt);
+  function canIssue(o,actor) {
+    if (!o || !actor?.name || !offices.includes(o.office) || issued(o)) return false;
+    if (actor.role==='admin') return forPickup(o) && workshops.includes(actor.point) && destination(o)===actor.point;
+    if (actor.role!=='manager' || !offices.includes(actor.point)) return false;
+    if (!selfPickup(o)) return o.office===actor.point && o.manager===actor.name && destination(o)===actor.point;
+    return destination(o)===actor.point;
+  }
+
+  function canChangePoint(o,actor) {
+    return !!o && selfPickup(o) && !issued(o) && actor?.role==='manager' && !!actor.name &&
+      o.office===actor.point && offices.includes(o.office) && actor.name===o.manager;
+  }
+  function changePoint(o,actor,point) {
+    if (!canChangePoint(o,actor) || !points.includes(point)) return false;
+    if (point===o.office) delete o.pickupOffice;
+    else o.pickupOffice=point;
+    return true;
+  }
+
+  // Managers share the original order. A workshop only sees its own collection point.
+  function inRegister(o,actor) {
+    if (!actor?.name || !offices.includes(o.office)) return false;
+    if (actor.role==='manager') return offices.includes(actor.point);
+    return actor.role==='admin' && workshops.includes(actor.point) &&
+      forPickup(o) && destination(o)===actor.point;
+  }
+
+  function orderQuery(value) {
+    const query=normalize(value).replace(/^№\s*/,'');
+    const number=query.match(/^(\d+)[\s-]*([аaиiшsyуu])?$/);
+    if (!number) return query;
+    const code=number[2]||'';
+    return number[1]+({а:'a',и:'i',s:'ш',u:'у',y:'у'}[code]||code);
+  }
+  function matchesOrder(o,query) {
+    const q=orderQuery(query);
+    if (!q) return true;
+    const number=orderQuery(o.number);
+    if (/^\d+\D$/.test(q)) return number===q;
+    if (/^\d+$/.test(q)) return number.includes(q);
+    return normalize([o.client,o.office,o.delivery,destination(o),o.manager,o.issuedBy,o.issuedOffice,
+      ...o.positions.map(p=>p.name)].join(' ')).includes(q);
+  }
 
   function missing(order) {
     const reasons = [];
@@ -52,8 +91,10 @@ const IrkutskOrders = (() => {
 
   // An issue is one event on the original order. Financial closure can happen later.
   function confirmPickup(order,actor,method,signed=false,now=Date.now()) {
-    if (!canIssue(order,actor) || !ready(order) || order.completedAt || order.archivedAt ||
-        !paymentMethods.includes(method)) return false;
+    if (!canIssue(order,actor) || !ready(order) || !paymentMethods.includes(method)) return false;
+    const own=order.manager===actor.name && order.office===actor.point;
+    if (!own && paymentMethods.includes(order.paymentMethod) && order.paymentMethod!==method) return false;
+    if (!own && needsSignature(order) && order.signed && !signed) return false;
     order.paymentMethod=method;
     order.signed=needsSignature(order) && !!signed;
     order.issuedBy=actor.name;
@@ -182,7 +223,7 @@ const IrkutskOrders = (() => {
     return {byDate,count,latest,sum,paid,interval,since,months,credits,average:count ? Math.round(sum/count) : 0};
   }
 
-  return {offices,workshops,points,paymentMethods,needsSignature,destination,canIssue,pickupList,
+  return {offices,workshops,points,paymentMethods,needsSignature,destination,canIssue,canChangePoint,changePoint,inRegister,issued,selfPickup,orderQuery,matchesOrder,
     forPickup,confirmPickup,normalize,phoneDigits,importClients,matchesClient,setAssignment,groupByClient,clientSummary,clientStats,dateIn, totalOf, paidInFull, ready, mine, assigned, nextNumber, missing, closeOrder, complete, advance, elapsed};
 })();
 if (typeof module !== 'undefined') module.exports = IrkutskOrders;
