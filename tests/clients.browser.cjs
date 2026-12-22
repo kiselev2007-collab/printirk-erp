@@ -149,7 +149,7 @@ async function test(){
   assert.equal((await state()).orders[0].credited,'Анна К.');
   await close('details');
   await p.click('#pickup');
-  await p.fill('#search','Усолье');
+  await p.fill('#search','Старт');
   await click('view-pickup');
   assert.equal(await p.locator('[data-action=issue]').count(),0);
   await close('details');
@@ -178,7 +178,7 @@ async function test(){
   assert.equal(issued.issuedBy,'Иван М.');
   assert.ok(issued.completedAt);
   assert.equal(issued.office,'Ангарск');
-  assert.equal(issued.manager,'Менеджер · Ангарск');
+  assert.equal(issued.manager,'Елена Т.');
   await p.click('#workers');
   await p.waitForSelector('#clients',{state:'hidden'});
   assert.equal(await p.locator('#pickup').isVisible(),false);

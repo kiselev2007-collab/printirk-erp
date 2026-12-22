@@ -8,7 +8,7 @@ const storageKey = 'printirk.orders-demo.irk.v4';
 const previousKey = 'printirk.orders-demo.irk.v3';
 const oldKey = 'printirk.orders-demo.irk.v2';
 const clientStates = ['Нужно связаться','Закрылся','Нужно переименовать','Заказывает не чаще раза в год','Заказывает не чаще раза в полгода','Больше не работает'];
-const {forPickup,confirmPickup,canIssue,paymentMethods,needsSignature,destination,points,workshops,pickupList} = IrkutskOrders;
+const {forPickup,confirmPickup,canIssue,canChangePoint,changePoint,paymentMethods,needsSignature,destination,points,workshops,offices,inRegister,issued,selfPickup,orderQuery,matchesOrder} = IrkutskOrders;
 // Demo profiles for the receiving points. Production will use the signed-in employee.
 const officeStaff = [
   ...managers.map(name=>({name,point:'Иркутск',role:'manager'})),
@@ -77,7 +77,7 @@ function fixture() {
   return list;
 }
 
-let orders, clients, actor, admin, pickupPast, pickupOnly, actorIndex, jumpToPickup;
+let orders, clients, actor, admin, pickupPast, localReady, pickupOnly, actorIndex, jumpToPickup;
 let localOnly = false;
 let selectedId, profileId, editing, calculatorRequest, worker, person, archive, directory, pickup;
 const clientById = id => clients.find(c=>c.id===id);
@@ -128,7 +128,7 @@ function initialize() {
     const cafe=clients.find(c=>c.name==='Кофейня «Утро»');
     if (cafe) Object.assign(cafe,{phone:'70000000001',email:'utro@example.test'});
   }
-  orders.push(...pickupExamples());
+  orders.push(...pickupExamples(fresh));
   persist();
 }
 function change(fn) {
@@ -138,9 +138,8 @@ function change(fn) {
 }
 
 const findOrder = id => mine(orders,person).find(o => o.id === id);
-const inRegister = o => forPickup(o) && (!admin || o.pickupOffice===actor.point);
 const selected = () => !worker && orders.find(o=>o.id===selectedId &&
-  (pickup ? inRegister(o) : o.office==='Иркутск' && (o.manager===person || (get('profile').open && o.clientId===profileId))));
+  (pickup ? inRegister(o,actor) : o.office==='Иркутск' && (o.manager===person || (get('profile').open && o.clientId===profileId))));
 const findPosition = (order, id) => order?.positions.find(p => p.id === id);
 function orderState(order) {
   if (order.completedAt) return 'Выполнен';
@@ -185,14 +184,15 @@ function notify(text) {
 function navigate(isWorker, index, past=false) {
   location.hash = (isWorker ? 'worker' : 'manager') + '/' + index + (past===true ? '/archive' : past ? '/'+past : '');
 }
-function goPickup(index, past=false, shop=admin) {
-  location.hash=(shop?'admin':'manager')+'/'+index+'/pickup'+(past?'/archive':'');
+function goPickup(index, past=false, shop=admin, local=false) {
+  location.hash=(shop?'admin':'manager')+'/'+index+'/pickup'+(past?'/archive':local?'/ready':'');
 }
 function choose() {
   const previousView=pickup && location.hash.startsWith('#'+(admin?'admin':'manager')+'/'+actorIndex+'/pickup');
-  const filterPoint=previousView ? get('pointFilter').value:'';
+  const filterPoint=previousView && !localReady ? get('pointFilter').value:'';
+  const origin=previousView ? get('originFilter').value:'';
   const query=previousView ? get('search').value:'';
-  const [,role,idx,past] = location.hash.match(/^#(worker|manager|admin)\/(\d+)(\/(?:archive|clients|pickup(?:\/archive)?))?$/) || [];
+  const [,role,idx,past] = location.hash.match(/^#(worker|manager|admin)\/(\d+)(\/(?:archive|clients|pickup(?:\/(?:archive|ready))?))?$/) || [];
   worker = role === 'worker';
   admin = role === 'admin';
   const staff=admin?shopStaff:officeStaff;
@@ -202,6 +202,7 @@ function choose() {
   pickupOnly=admin || (!worker && actor.point!=='Иркутск');
   pickup = !worker && (pickupOnly || !!past?.startsWith('/pickup'));
   pickupPast = pickup && past==='/pickup/archive';
+  localReady = pickup && !admin && past==='/pickup/ready';
   archive = !pickup && past==='/archive';
   directory = !worker && !pickup && past==='/clients';
   person = worker ? routes[actorIndex] : actor.name;
@@ -221,7 +222,13 @@ function choose() {
   get('current').parentElement.parentElement.classList.toggle('receiving',pickupOnly);
   get('pickupTools').hidden=!pickup;
   get('rows').closest('table').classList.toggle('issue-list',pickup);
-  get('pointFilter').hidden=admin;
+  get('pickupTools').classList.toggle('workshop',admin);
+  get('waiting').querySelector('b').textContent=admin?'Ожидают выдачи':'Все';
+  get('localReady').hidden=admin;
+  get('localReady').title='Готовы к самовывозу · '+(actor?.point||'');
+  get('originFilter').hidden=admin;
+  get('originFilter').innerHTML='<option value="">Все офисы</option>'+options(offices,origin);
+  get('pointFilter').hidden=admin || localReady;
   get('pointFilter').innerHTML='<option value="">Все места выдачи</option>'+options(points,filterPoint);
   get('admins').setAttribute('aria-pressed',admin);
   get('avatar').textContent = person[0];
@@ -231,12 +238,12 @@ function choose() {
   get('newOrder').hidden = worker || archive || pickup;
   get('newClient').hidden = !directory;
   get('archiveHint').hidden = worker || !archive;
-  get('pageTitle').textContent = worker ? 'Мои задания' : directory ? 'Клиенты Иркутска' : pickup ? 'Выдача заказов' : archive ? 'Архив заказов' : 'Мои заказы';
+  get('pageTitle').textContent = worker ? 'Мои задания' : directory ? 'Клиенты Иркутска' : pickup ? (admin?'Выдача заказов':'Все заказы') : archive ? 'Архив заказов' : 'Мои заказы';
   get('search').value = query;
-  get('search').placeholder = directory ? 'Клиент, телефон или почта' : pickup ? 'Номер, клиент, место или сотрудник' : worker ? 'Номер, позиция или ТЗ' : 'Номер, клиент или позиция';
-  get('statusFilter').hidden = archive || directory || pickupPast;
+  get('search').placeholder = directory ? 'Клиент, телефон или почта' : pickup ? 'Номер, клиент или менеджер' : worker ? 'Номер, позиция или ТЗ' : 'Номер, клиент или позиция';
+  get('statusFilter').hidden = archive || directory || pickupPast || localReady;
   get('statusFilter').innerHTML = '<option value="">Все статусы</option>' +
-    options(pickup ? ['К выдаче','В работе'] : worker ? ['Передано','Делаю'] :
+    options(pickup ? ['К выдаче','Новый','В очереди','В работе',...(admin?[]:['Готов','Выдан'])] : worker ? ['Передано','Делаю'] :
       ['Новый','В очереди','В работе','Готов','Выполнен','Не оплачено полностью']);
   notify('');
   if (pickup && jumpToPickup) {
@@ -244,6 +251,7 @@ function choose() {
     jumpToPickup=null;
   }
   render();
+  if (pickup && !admin) get('search').focus({preventScroll:true});
 }
 function due(o) {
   const today = dateIn(0);
@@ -259,7 +267,7 @@ function check(o) {
     (o.signed?'checked ':'')+(o.archivedAt?'disabled':'')+'>Документы подписаны</label>';
 }
 const itemLabels = o => o.positions.map(p=>esc(p.name)+' × '+esc(p.quantity)).join('<br>') || 'Без позиций';
-const receivedAt = o => o.delivery==='Самовывоз' ? destination(o) : o.delivery;
+const receivedAt = o => selfPickup(o) ? destination(o) : o.delivery;
 function finish(o) {
   if (o.completedAt || !ready(o)) return '';
   return forPickup(o) ? action('К выдаче ↗','to-pickup',o.id,'link') : action('Выдать','prepare',o.id,'go');
@@ -386,48 +394,72 @@ function showProfile(id) {
   get('profile').scrollTop=0;
 }
 
-// These examples only model the receiving office. They never enter local turnover.
-function pickupExamples() {
+// Other offices are represented in the shared register only, outside Irkutsk's turnover.
+function pickupExamples(fresh) {
   const year=dateIn(0).slice(2,4);
-  return [['Ангарск','17A','Кинотеатр «Искра»','Билеты',300,6200,true],
+  const examples=[['Ангарск','17A','Кинотеатр «Искра»','Билеты',300,6200,true],
     ['Шелехов','24Ш','Клуб «Орион»','Афиши А3',40,3200,true],
-    ['Усолье','31У','Секция «Старт»','Дипломы',25,1500,false]].map(([office,num,client,name,quantity,amount,done])=>({
-      id:uid(), number:year+num, office, pickupOffice:'Иркутск',client,manager:'Менеджер · '+office,
+    ['Усолье','31У','Секция «Старт»','Дипломы',25,1500,false]];
+  if (fresh) examples.push(
+    ['Ангарск','18A','Студия «Такт»','Плакаты А2',10,2800,true,'Ангарск'],
+    ['Шелехов','25Ш','Кафе «Облако»','Меню',12,2100,false,'Шелехов'],
+    ['Усолье','32У','Центр «Нота»','Листовки',500,4200,true,'Усолье']);
+  return examples.map(([office,num,client,name,quantity,amount,done,pickupOffice='Иркутск'])=>({
+      id:uid(), number:year+num, office,pickupOffice,client,manager:officeStaff.find(p=>p.point===office).name,
       created:dateIn(-2),due:dateIn(done?0:1),delivery:'Самовывоз',paymentMethod:'Терминал',paid:amount*100,signed:false,
       positions:[{id:uid(),name,quantity,amount:amount*100,spec:name,job:{worker:office,phase:done?'Готово':'Передано',spec:name}}]
     }));
 }
-const pickupState = o => o.completedAt ? 'Выдан' : ready(o) ? 'К выдаче' : 'В работе';
-// Accept an order number copied with № or typed in the other keyboard layout.
-function orderQuery() {
-  return normalize(get('search').value).replace(/^№\s*/,'')
-    .replace(/^(\d+)\s*([аaиiшу])$/,(_,digits,code)=>digits+({а:'a',и:'i'}[code]||code));
+const pickupState = o => issued(o) ? 'Выдан' : ready(o) && selfPickup(o) ? 'К выдаче' : orderState(o);
+const readyHere = o => !issued(o) && selfPickup(o) && ready(o) && canIssue(o,actor);
+const issuePoint = o => issued(o) && o.issuedOffice ? o.issuedOffice : destination(o);
+const issuedTime = o => o.completedAt ? stamp(o.completedAt) : 'Дата не указана';
+
+function registerRow(o) {
+  const balance=totalOf(o)-o.paid;
+  const showPayment=!admin && !pickupPast;
+  const payment=!totalOf(o)?'Сумма не указана':balance<=0?'Оплачен':'Осталось '+money(balance);
+  const canHandOut=readyHere(o);
+  const status=canHandOut ? action('Выдать','view-pickup',o.id,'go') : pill(pickupState(o));
+  const where=selfPickup(o)?issuePoint(o):receivedAt(o);
+  return '<tr data-action="view-pickup" data-id="'+esc(o.id)+'"><td>'+
+    action(o.number,'view-pickup',o.id,'link')+'</td><td class="wrap"><strong>'+esc(o.client)+'</strong>'+
+    (showPayment?'<small class="'+(balance>0?'warning':'')+'">'+payment+'</small>':'')+'</td>'+
+    '<td class="wrap">'+itemLabels(o)+'</td><td class="origin">'+esc(o.office)+'<small>'+esc(o.manager)+'</small></td>'+
+    '<td class="destination"><strong>'+esc(where)+'</strong></td>'+
+    (pickupPast?'<td>'+esc(o.issuedBy||'Не указан')+'</td><td>'+issuedTime(o)+'</td>':
+      '<td class="deadline">'+due(o)+'</td><td>'+status+'</td>')+'</tr>';
 }
 function renderPickups() {
-  const q=orderQuery();
-  const status=pickupPast?'':get('statusFilter').value;
-  const point=admin?actor.point:get('pointFilter').value;
-  const results=past=>pickupList(orders,past,point).filter(o=>
-    normalize([o.number,o.client,o.office,o.pickupOffice,o.manager,o.issuedBy,...o.positions.map(p=>p.name)].join(' ')).includes(q));
-  const waiting=results(false), issued=results(true);
-  for (const [key,past,count] of [['waiting',false,waiting.length],['issued',true,issued.length]]) {
-    get(key).setAttribute('aria-pressed',past===pickupPast);
+  const query=get('search').value;
+  const status=pickupPast || localReady?'':get('statusFilter').value;
+  const point=admin || localReady?'':get('pointFilter').value;
+  const origin=admin?'':get('originFilter').value;
+  const found=orders.filter(o=>inRegister(o,actor) && (!origin || o.office===origin) && matchesOrder(o,query));
+  const filtered=point?found.filter(o=>selfPickup(o) && issuePoint(o)===point):found;
+  const all=admin?filtered.filter(o=>!issued(o)):filtered;
+  const here=found.filter(readyHere);
+  const past=filtered.filter(issued);
+  const mode=pickupPast?'issued':localReady?'localReady':'waiting';
+  for (const [key,count] of [['waiting',all.length],['localReady',here.length],['issued',past.length]]) {
+    get(key).setAttribute('aria-pressed',key===mode);
     get(key).querySelector('span').textContent=count;
   }
-  const list=pickupPast ? issued.sort((a,b)=>b.completedAt-a.completedAt) :
-    waiting.filter(o=>!status||pickupState(o)===status).sort((a,b)=>Number(ready(b))-Number(ready(a))||a.due.localeCompare(b.due));
-  const headings=['№','Клиент','Что выдать','Офис заказа','Место выдачи',...(pickupPast?['Кто выдал','Когда выдан']:['Срок','Статус'])];
+  const list=pickupPast ? past : localReady ? here : all.filter(o=>!status || pickupState(o)===status);
+  const rank=o=>issued(o)?3:readyHere(o)?0:ready(o)?1:2;
+  list.sort((a,b)=>rank(a)-rank(b) || (issued(a)
+    ? (b.completedAt||b.archivedAt)-(a.completedAt||a.archivedAt)
+    : a.due.localeCompare(b.due)));
+  const headings=['№','Клиент',admin?'Что выдать':'Позиции × тираж','Офис / менеджер','Получение',
+    ...(pickupPast?['Кто выдал','Когда выдан']:['Срок','Статус'])];
   get('head').innerHTML='<tr>'+headings.map(t=>'<th scope="col">'+t+'</th>').join('')+'</tr>';
-  get('rows').innerHTML=list.map(o=>'<tr data-action="view-pickup" data-id="'+esc(o.id)+'"><td>'+
-    action(o.number,'view-pickup',o.id,'link')+'</td><td class="wrap"><strong>'+esc(o.client)+'</strong></td>'+
-    '<td class="wrap">'+itemLabels(o)+'</td><td class="origin">'+esc(o.office)+'</td><td class="destination"><strong>'+esc(o.pickupOffice)+'</strong></td>'+
-    (pickupPast?'<td>'+esc(o.issuedBy||'—')+'</td><td>'+stamp(o.completedAt)+'</td>':
-      '<td class="deadline">'+due(o)+'</td><td>'+(ready(o)&&canIssue(o,actor)?action('К выдаче','view-pickup',o.id,'go'):pill(pickupState(o)))+'</td>')+
-    '</tr>').join('') || '<tr><td colspan="7" class="empty">'+
-      (pickupPast?'Нет выданных заказов':'Нет заказов на выдачу')+
-      (!pickupPast && issued.length && q ? ' · '+action('Смотреть архив выдач','see-archive','','link'):'')+'</td></tr>';
-  get('summary').textContent='Показано '+list.length+' · '+(admin?'Ваш цех':'Заказы с выдачей вне офиса оформления')+
-    ' · '+(pickupPast?'По времени выдачи':'Нажмите на строку, чтобы открыть заказ');
+  const empty=pickupPast?'Выдач не найдено':localReady?'В этом офисе нет готовых заказов по запросу':'Заказы не найдены';
+  const reset=!admin && (localReady || pickupPast || origin || point || status);
+  get('rows').innerHTML=list.map(registerRow).join('') || '<tr><td colspan="7" class="empty">'+empty+
+    (reset?' · '+action('Искать во всех заказах','search-all','','link'):
+      admin && !pickupPast && past.length && query?' · '+action('Смотреть архив выдач','see-archive','','link'):'')+'</td></tr>';
+  get('summary').textContent='Показано '+list.length+' · '+(pickupPast?'По времени выдачи':
+    admin || localReady ? 'Место выдачи · '+actor.point : 'Сначала готовые к выдаче в вашем офисе · '+actor.point);
 }
 function showDetails(order) {
   if (!order) return;
@@ -443,7 +475,7 @@ function renderTable() {
   get('clients').setAttribute('aria-pressed',directory);
   get('pickup').setAttribute('aria-pressed',pickup);
   get('clients').querySelector('span').textContent=worker?'':clients.length;
-  get('pickup').querySelector('span').textContent=worker?'':pickupList(orders,false,admin?actor.point:'').length;
+  get('pickup').querySelector('span').textContent=pickupOnly||worker?'':orders.filter(o=>inRegister(o,actor)).length;
   if (directory) return renderDirectory(groupByClient(orders));
   if (pickup) return renderPickups();
   renderOrders();
@@ -459,7 +491,7 @@ function render() {
   if (get('profile').open) renderProfile();
   if (get('details').open) {
     const o=selected();
-    const active=get('issueForm');
+    const active=get('issueForm') || get('pointForm');
     const form=get('orderFields');
     if (!o) get('details').close();
     else if (form?.dirty && o.id===form.orderId && !o.archivedAt && o.manager===person) {
@@ -472,7 +504,7 @@ function render() {
 function renderOrders() {
   const rows = worker ? assigned(orders,person) : mine(orders,person).map(order=>({order}));
   const end = r => worker ? r.position.job.finishedAt : r.order.archivedAt;
-  const q = orderQuery();
+  const q = orderQuery(get('search').value);
   const filter=get('statusFilter');
   if (!worker && !archive) {
     const existing=Array.from(filter.options).find(opt=>opt.value==='Нет подписи');
@@ -515,37 +547,92 @@ function renderPosition(order, position, readonly) {
 }
 
 function paymentFields(o,issuing=false) {
-  const fixed=paymentMethods.includes(o.paymentMethod) && (o.completedAt || (issuing && forPickup(o)));
+  const other=issuing && (forPickup(o) || o.manager!==actor.name || o.office!==actor.point);
+  const fixed=paymentMethods.includes(o.paymentMethod) && (o.completedAt || other);
   const show=needsSignature(o);
   return '<label>Способ оплаты'+(fixed ? '<strong>'+esc(o.paymentMethod)+'</strong>' :
     '<select name="paymentMethod" '+(issuing || o.completedAt?'required':'')+'><option value="">Выберите способ</option>'+
     options(paymentMethods,o.paymentMethod)+'</select>')+'</label>'+
     '<label class="check" data-docs '+(show?'':'hidden')+'><input type="checkbox" name="signed" '+
-    (show && o.signed?'checked ':'')+(show?'':'disabled')+'>Документы подписаны</label>';
+    (show && o.signed?'checked ':'')+(!show || (other && o.signed)?'disabled':'')+'>Документы подписаны</label>';
 }
 function metaGrid(items) {
-  return '<dl class="meta-grid">'+items.map(([key,value])=>'<div><dt>'+key+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl>';
+  return '<dl class="meta-grid">'+items.map(([key,value,control=''])=>
+    '<div><dt>'+key+'</dt><dd>'+esc(value)+control+'</dd></div>').join('')+'</dl>';
+}
+function bindPointChange(o) {
+  const panel=get('pointForm');
+  const who=actor, snapshot=JSON.stringify(o);
+  panel.orderSnapshot=snapshot;
+  const select=panel.elements.namedItem('pickupOffice');
+  const submit=panel.querySelector('[type=submit]');
+  const issue=get('issueForm');
+  const toggle=open=>{
+    panel.hidden=!open;
+    get('changePoint').hidden=open;
+    if (issue) issue.hidden=open;
+    select.value=destination(o);
+    submit.disabled=true;
+    if (open) select.focus();
+  };
+  get('changePoint').onclick=()=>toggle(true);
+  get('cancelPoint').onclick=()=>toggle(false);
+  select.onchange=()=>{submit.disabled=select.value===destination(o)};
+  panel.onsubmit=e=>{
+    e.preventDefault();
+    const point=select.value;
+    if (panel.hidden || point===destination(o)) return;
+    submit.disabled=true;
+    change(()=>{
+      const current=orders.find(x=>x.id===o.id);
+      if (!pickup || actor!==who || selectedId!==o.id || !panel.isConnected ||
+          snapshot!==JSON.stringify(current) || !changePoint(current,who,point)) {
+        render();
+        notify('Заказ изменился. Проверьте место выдачи.');
+        return;
+      }
+      save('Место выдачи — '+point+'.');
+    });
+  };
 }
 function renderPickupCard(o) {
-  const done=!!o.completedAt, allowed=!done && ready(o) && canIssue(o,actor);
-  const info=[['Офис заказа',o.office],[o.delivery==='Самовывоз'?'Место выдачи':'Получение',receivedAt(o)],['Менеджер',o.manager],['Срок',displayDate(o.due)]];
+  const done=issued(o);
+  const editable=pickup && canChangePoint(o,actor);
+  const allowed=ready(o) && canIssue(o,actor) && (!pickup || selfPickup(o));
+  const control=editable?'<button type="button" id="changePoint" class="link">Сменить</button>':'';
+  const info=[['Офис заказа',o.office],['Менеджер',o.manager],
+    [selfPickup(o)?'Место выдачи':'Получение',receivedAt(o),control],['Срок',displayDate(o.due)]];
   if (!allowed && o.paymentMethod) info.push(['Оплата',o.paymentMethod]);
   if (!allowed && needsSignature(o)) info.push(['Документы',o.signed?'Подписаны':'Нет подписи']);
   const balance=totalOf(o)-o.paid;
-  const prompt=!ready(o)?'Сначала нужно изготовить все позиции.':
-    'Выдачу подтверждает '+(workshops.includes(destination(o))?'администратор цеха':'менеджер офиса')+' · '+destination(o);
+  const prompt=[];
+  if (!ready(o)) prompt.push('Сначала нужно изготовить все позиции.');
+  if (!selfPickup(o)) prompt.push('Доставку подтверждает ведущий менеджер в своих текущих заказах.');
+  else if (destination(o)!==actor.point) {
+    const role=workshops.includes(destination(o))?'администратор цеха':'менеджер офиса';
+    prompt.push('Выдать заказ может '+role+' в точке «'+destination(o)+'».');
+    if (!editable) prompt.push('Изменить место выдачи может ведущий менеджер — '+o.manager+'.');
+  }
   const payment=paidInFull(o)?pill('Оплачен'):totalOf(o)?'<strong class="warning">Осталось оплатить '+money(balance)+'</strong>':
     '<strong class="warning">Уточните стоимость у менеджера</strong>';
+  const items=o.positions.map(p=>'<div><strong>'+esc(p.name)+'</strong><span>'+esc(p.quantity)+' шт.</span></div>').join('');
+  const who=done ? [o.issuedBy||'Сотрудник не указан',o.issuedOffice,issuedTime(o)].filter(Boolean) : [];
   get('detailTitle').textContent='Заказ '+o.number;
   get('orderCard').innerHTML='<div class="card-actions"><h2>'+esc(o.client)+'</h2>'+pill(pickupState(o))+'</div>'+
-    metaGrid(info)+'<div class="packing">'+o.positions.map(p=>'<div><strong>'+esc(p.name)+'</strong><span>'+esc(p.quantity)+' шт.</span></div>').join('')+
-    '</div>'+(done?'<div class="receipt">Выдан · <strong>'+esc(o.issuedBy)+'</strong> · '+esc(o.issuedOffice)+' · '+stamp(o.completedAt)+'</div>':
-    !allowed?'<p class="notes">'+esc(prompt)+'</p>':
-    '<form id="issueForm" class="issue-form"><div class="row-head">'+payment+
+    metaGrid(info)+(editable?'<form id="pointForm" hidden><label>Новое место выдачи<select name="pickupOffice">'+
+      options(points,destination(o))+'</select></label><button type="button" id="cancelPoint">Отменить</button>'+
+      '<button type="submit" class="primary" disabled>Сохранить</button></form>':'')+
+    '<div class="packing">'+(items||'<p class="notes">Позиции ещё не добавлены</p>')+'</div>'+
+    (!admin?'<div class="row-head issue-total"><span>Сумма <strong>'+money(totalOf(o))+'</strong></span>'+
+      '<span>Оплачено <strong>'+money(o.paid)+'</strong></span>'+payment+'</div>':'')+
+    (done?'<div class="receipt">Выдан · '+who.map(v=>'<strong>'+esc(v)+'</strong>').join(' · ')+'</div>':
+    !allowed?'<p class="notes">'+esc(prompt.join(' '))+'</p>':
+    '<form id="issueForm" class="issue-form"><div class="row-head">'+(admin?payment:'')+
     '<span>Выдаёт <strong>'+esc(actor.name)+'</strong> · '+esc(actor.point)+'</span></div>'+
     '<div class="editor-grid">'+paymentFields(o,true)+'</div>'+
     (paidInFull(o)?'':'<p class="muted">Выдача не меняет оплату. Остаток проверит менеджер.</p>')+
     '<button type="submit" class="go" data-action="issue" data-id="'+esc(o.id)+'">Подтвердить выдачу</button></form>');
+  if (editable) bindPointChange(o);
   if (allowed) {
     const form=get('issueForm');
     form.orderSnapshot=JSON.stringify(o);
@@ -553,11 +640,11 @@ function renderPickupCard(o) {
       e.preventDefault();
       const data=new FormData(form), who=actor;
       const method=data.get('paymentMethod') || o.paymentMethod;
-      const signed=data.has('signed');
+      const signed=form.elements.namedItem('signed').checked && method==='По счёту';
       form.querySelector('button').disabled=true;
       change(()=>{
         const current=orders.find(x=>x.id===o.id);
-        if (!current || actor!==who || selectedId!==o.id || !form.isConnected ||
+        if (!current || actor!==who || selectedId!==o.id || !form.isConnected || form.hidden ||
             JSON.stringify(o)!==JSON.stringify(current) || !confirmPickup(current,who,method,signed)) {
           render();
           notify('Заказ изменился. Проверьте актуальные данные.');
@@ -677,7 +764,7 @@ function bindOrderFields(o) {
       if (!current.completedAt) {
         current.due=data.get('due');
         current.delivery=delivery;
-        if (delivery==='Самовывоз' && point!==current.office) current.pickupOffice=point;
+        if (delivery==='Самовывоз') changePoint(current,actor,point);
         else delete current.pickupOffice;
       }
       form.dirty=false;
@@ -1042,8 +1129,13 @@ document.addEventListener('click', event => {
   }
   if (worker) return;
   if (pickup) {
+    if (name==='search-all' && !admin) {
+      get('originFilter').value=get('pointFilter').value=get('statusFilter').value='';
+      if (pickupPast || localReady) return goPickup(actorIndex);
+      return render();
+    }
     if (name==='see-archive') return goPickup(actorIndex,true);
-    if (name==='view-pickup') return showDetails(orders.find(o=>o.id===id && inRegister(o)));
+    if (name==='view-pickup') return showDetails(orders.find(o=>o.id===id && inRegister(o,actor)));
     return;
   }
   if (name==='profile') return showProfile(id);
@@ -1097,16 +1189,17 @@ document.addEventListener('click', event => {
 get('managers').onclick = () => { if (worker || pickupOnly) navigate(false,0); };
 get('workers').onclick = () => { if (!worker) navigate(true,0); };
 get('admins').onclick = () => { if (!admin) goPickup(0,false,true); };
-get('person').onchange = e => pickup ? goPickup(e.target.selectedIndex,pickupPast) :
+get('person').onchange = e => pickup ? goPickup(e.target.selectedIndex,pickupPast,admin,localReady) :
   navigate(worker,e.target.selectedIndex,directory?'clients':archive);
 get('current').onclick = () => navigate(worker,actorIndex);
 get('archive').onclick = () => navigate(worker,actorIndex,true);
 get('newOrder').onclick = startPicker;
 get('clients').onclick = () => navigate(false,actorIndex,'clients');
 get('pickup').onclick = () => goPickup(actorIndex);
+get('localReady').onclick = () => goPickup(actorIndex,false,false,true);
 get('issued').onclick = () => goPickup(actorIndex,true);
 get('waiting').onclick = () => goPickup(actorIndex);
-get('pointFilter').onchange=render;
+get('originFilter').onchange=get('pointFilter').onchange=render;
 get('newClient').onclick = () => startClient(null,false,get('search').value.trim());
 get('editor').addEventListener('close',()=>{
   if (!get('editor').open) {

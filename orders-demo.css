@@ -216,7 +216,32 @@ tr[data-action] {cursor:pointer}
 #pickupTools button {padding:7px 12px;font-size:13px}
 #pickupTools span {margin-left:4px;font-size:12px}
 #pickupTools [aria-pressed="true"] {background:white;color:var(--accent);box-shadow:0 1px 4px #17395721}
-#pointFilter {width:auto;margin-left:auto;min-width:185px}
+#pickupTools b {font-weight:inherit}
+.register-filters {display:flex;flex-wrap:wrap;margin-left:auto;gap:8px}
+.register-filters select {width:auto;min-width:156px}
+#pickupTools.workshop .register-filters {display:none}
+.issue-list .origin {white-space:normal;max-width:190px;overflow-wrap:anywhere}
+.issue-total {margin:0 0 14px}
+#changePoint {display:block;padding:1px 0;font-size:12px}
+#pointForm {display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin-top:10px}
+#pointForm label {flex:1 1 165px}
+#pointForm select {color:var(--ink);font-weight:500}
+#details:has(.packing) .meta-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+#details:has(.packing) .meta-grid dd {overflow-wrap:anywhere}
+@media(max-width:760px){
+  #details:has(.packing) .meta-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .register-filters {width:100%}
+  .register-filters select {flex:1;min-width:0;width:0;font-size:13px}
+  #pickupTools nav span {display:none}
+  #pickupTools nav button {font-size:12px;white-space:nowrap}
+  #pickupTools nav button:first-child {flex:.55}
+  #pickupTools.workshop nav button:first-child {flex:1.2}
+  .toolbar nav:has(#pickup[aria-pressed=true]) span {display:none}
+}
+@media(max-width:440px){
+  .toolbar nav:has(#pickup:not([hidden])) span {display:none}
+  .toolbar nav:has(#pickup:not([hidden])) {justify-content:space-between;gap:6px}
+}
 td .check {font-size:12px;gap:5px;margin-top:5px}
 td .check input {width:15px;height:15px}
 .packing {margin:15px 0;border-block:1px solid var(--line)}
@@ -242,7 +267,6 @@ td .check input {width:15px;height:15px}
   #person {max-width:39vw}
   #pickupTools nav {width:100%}
   #pickupTools button {flex:1;padding:7px 3px}
-  #pointFilter {width:100%}
   .issue-form .go {width:100%}
 }
 .toolbar.receiving {padding:12px 18px}

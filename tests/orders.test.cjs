@@ -126,12 +126,12 @@ test('Передача меняет зачёт суммы, замещение о
   assert.equal(o.credited,'Б');
 });
 
-const {points,offices,workshops,paymentMethods,forPickup,canIssue,pickupList,needsSignature}=require('../orders-model.js');
+const {points,offices,workshops,paymentMethods,forPickup,canIssue,canChangePoint,changePoint,inRegister,issued,matchesOrder,needsSignature}=require('../orders-model.js');
 const receiver=(point,name='Б')=>({name,point,role:workshops.includes(point)?'admin':'manager'});
 test('Из каждого офиса можно направить в любой другой офис или цех без дубля продажи',()=>{
   assert.deepEqual(points,['Иркутск','Ангарск','Шелехов','Усолье','Ангарский цех','Иркутский цех']);
   for (const office of offices) for (const point of points) {
-    const o={...sample(),office,pickupOffice:point,credited:'А',delivery:'Самовывоз'};
+    const o={...sample(),office,pickupOffice:point,credited:'А',delivery:'Самовывоз',paymentMethod:''};
     assert.equal(forPickup(o),point!==office);
     assert.equal(forPickup({...o,delivery:'Доставка'}),false);
     if (office===point) continue;
@@ -175,11 +175,12 @@ test('Выдача требует явный способ оплаты, толь
 
 test('Архив выдач сразу, у менеджера до оплаты и подписи. Ссылка на один заказ',()=>{
   const o={...sample(),pickupOffice:'Иркутский цех'},list=[o,sample()];
-  assert.deepEqual(pickupList(list,false),[o]);
+  const queue=(past,point='Иркутский цех')=>list.filter(order=>inRegister(order,receiver(point)) && issued(order)===past);
+  assert.deepEqual(queue(false),[o]);
   assert.ok(confirmPickup(o,receiver(o.pickupOffice),'По счёту',false,200));
-  assert.deepEqual(pickupList(list,false),[]);
-  assert.deepEqual(pickupList(list,true,'Ангарский цех'),[]);
-  assert.equal(pickupList(list,true)[0],o);
+  assert.deepEqual(queue(false),[]);
+  assert.deepEqual(queue(true,'Ангарский цех'),[]);
+  assert.equal(queue(true)[0],o);
   assert.deepEqual(missing(o),['Остаток к оплате','Нет подписи']);
   o.paid=500;
   assert.equal(closeOrder(o,300),false);
@@ -187,5 +188,74 @@ test('Архив выдач сразу, у менеджера до оплаты 
   assert.ok(closeOrder(o,400));
   assert.equal(o.archivedAt,400);
   assert.equal(o.completedAt,200);
-  assert.deepEqual(pickupList(list,true),[o]);
+  assert.deepEqual(queue(true),[o]);
+});
+
+test('Общий список всех офисов включает местные, чужие, доставку и архив. Цеху видны только его выдачи',()=>{
+  const list=offices.flatMap(office=>[
+    {...sample(),office,delivery:'Самовывоз'}, {...sample(),office,delivery:'Доставка'},
+    {...sample(),office,delivery:'Самовывоз',completedAt:50,archivedAt:100},
+    {...sample(),office,delivery:'Самовывоз',pickupOffice:workshops[0]}
+  ]);
+  for (const point of offices) {
+    assert.deepEqual(list.filter(o=>inRegister(o,receiver(point))),list);
+    assert.ok(list.every(o=>!inRegister(o,{...receiver(point),role:'worker'})));
+  }
+  assert.equal(list.filter(o=>inRegister(o,receiver(workshops[0]))).length,4);
+  assert.equal(list.filter(o=>inRegister(o,receiver(workshops[1]))).length,0);
+});
+
+test('Коллега выдаёт готовый самовывоз в том же офисе, сохраняя автора, зачёт, оплату и подпись',()=>{
+  for (const office of offices) {
+    const o={...sample(),office,delivery:'Самовывоз',credited:'В',signed:true};
+    const colleague=receiver(office);
+    assert.equal(confirmPickup({...o,delivery:'Доставка'},colleague,'По счёту',true),false);
+    assert.equal(confirmPickup(o,colleague,'Терминал'),false);
+    assert.equal(confirmPickup(o,colleague,'По счёту',false),false);
+    assert.equal(confirmPickup(o,colleague,'По счёту',true,123),true);
+    assert.equal(canIssue(o,colleague),false);
+    assert.equal(o.completedAt,123);
+    assert.equal(o.manager,'А');
+    assert.equal(o.credited,'В');
+    assert.equal(o.paid,200);
+    assert.equal(o.issuedBy,'Б');
+    assert.equal(o.issuedOffice,office);
+    assert.ok(issued(o));
+    assert.equal(o.archivedAt,undefined);
+    assert.equal(confirmPickup(o,receiver(office,'А'),'Наличные'),false);
+    o.paid=500;
+    assert.ok(closeOrder(o,200));
+  }
+});
+
+test('Поиск по номеру различает офисы и принимает №, пробелы и кириллицу',()=>{
+  const o=sample();
+  for (const input of ['271I','№ 271 и','271-и','271','271i']) assert.ok(matchesOrder(o,input));
+  assert.equal(matchesOrder(o,'71I'),false);
+  assert.equal(matchesOrder(o,'271А'),false);
+  assert.ok(matchesOrder({...o,number:'271А'},'271a'));
+  assert.ok(matchesOrder({...o,number:'271Ш'},'№271 ш'));
+  assert.ok(matchesOrder({...o,number:'271У'},'271у'));
+  assert.ok(matchesOrder({...o,manager:'Анна К.'},'Анна'));
+  assert.ok(matchesOrder({...o,issuedBy:'Иван М.'},'иван'));
+});
+
+test('Только ведущий менеджер меняет точку до выдачи. В прежней точке выдать больше нельзя',()=>{
+  const o={...sample(),delivery:'Самовывоз',pickupOffice:'Ангарск',credited:'В'};
+  const lead=receiver('Иркутск','А'), colleague=receiver('Иркутск','В');
+  for (const actor of [colleague,receiver('Ангарск','А'),receiver(workshops[0]),{...lead,role:'worker'}]) {
+    assert.equal(changePoint(o,actor,'Иркутск'),false);
+    assert.equal(o.pickupOffice,'Ангарск');
+  }
+  assert.equal(confirmPickup(o,colleague,'По счёту'),false);
+  assert.equal(canChangePoint({...o,delivery:'Доставка'},lead),false);
+  assert.equal(changePoint(o,lead,'В пути'),false);
+  assert.ok(changePoint(o,lead,'Иркутск'));
+  assert.equal(o.pickupOffice,undefined);
+  assert.equal(confirmPickup(o,receiver('Ангарск'),'По счёту'),false);
+  assert.ok(confirmPickup(o,colleague,'По счёту'));
+  assert.equal(changePoint(o,lead,'Усолье'),false);
+  assert.equal(o.issuedOffice,'Иркутск');
+  assert.equal(o.manager,'А');
+  assert.equal(o.credited,'В');
 });
