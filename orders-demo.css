@@ -266,3 +266,52 @@ td .check input {width:15px;height:15px}
   .issue-list .deadline::before {content:"Срок · "}
   .issue-list button.go {padding:4px 9px}
 }
+
+/* Рабочая карточка менеджера */
+#cardContacts,.row-contacts {display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px}
+#cardContacts {font-size:14px;margin-top:3px}
+#cardContacts:empty {display:none}
+#cardContacts a,.row-contacts a {overflow-wrap:anywhere}
+#cardContacts button {font-size:12px;color:var(--muted);font-weight:500}
+td .row-contacts {display:flex;flex-direction:column;align-items:start;gap:2px}
+td .row-contacts a {color:#496689}
+.order-origin {font-size:12px;color:var(--muted);margin-top:6px}
+.order-fields {margin-top:14px;border:1px solid var(--line);border-radius:10px;overflow:clip}
+.order-fields label {min-width:0}
+.order-fields input:not([type=checkbox]),.order-fields select,.order-fields textarea {color:var(--ink);font-weight:500;background:#fff}
+.order-fields :disabled {opacity:1;color:var(--muted)!important;background:#f7f9fc!important}
+.settlement,.fulfilment,.order-extras {display:grid;align-items:end;gap:10px 14px;padding:13px 15px}
+.settlement {grid-template-columns:1fr 1fr 1.25fr 1fr;background:#edf4ff;align-items:center}
+.settlement .total-value {color:var(--muted);font-size:12px;font-weight:600;min-width:0}
+.total-value strong {display:block;color:var(--ink);font-size:20px;line-height:1.45;margin-top:4px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.settlement .balance {text-align:right;grid-column:4;grid-row:1}
+.balance strong {color:#145abc}
+.settlement [data-docs] {grid-column:3/5;grid-row:2;font-size:13px}
+.fulfilment {grid-template-columns:repeat(3,minmax(0,1fr))}
+.fulfilment:has([data-point][hidden]) {grid-template-columns:1fr 2fr}
+.order-extras {padding-top:0;grid-template-columns:1.25fr 1fr;align-items:start}
+.order-extras textarea {resize:vertical;min-height:36px;height:36px;line-height:20px}
+.order-extras textarea[data-long] {height:74px}
+.order-fields .notes {margin:0 15px 12px}
+.inline-save {padding:10px 15px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#fafcff}
+.inline-save .actions {margin-left:auto}
+#orderNotice {font-weight:500;color:#7f4a09;font-size:13px}
+@media(max-width:690px){
+  .settlement,.fulfilment,.fulfilment:has([data-point][hidden]),.order-extras {grid-template-columns:repeat(2,minmax(0,1fr));padding:10px;gap:9px}
+  .settlement .balance {grid-column:2}
+  .settlement [data-docs] {grid-column:1/-1;grid-row:3}
+  .fulfilment [data-point],.order-extras label {grid-column:1/-1}
+  .order-extras {padding-top:0}
+  .total-value strong {font-size:18px}
+  .order-fields select,.order-fields input:not([type=checkbox]) {font-size:13px;padding:7px 5px}
+  .order-fields .inline-save {padding:10px}
+  .inline-save .actions {width:100%;justify-content:flex-end}
+  #details {padding:12px}
+  .position-heading {flex-wrap:wrap}
+  .order-card h2 {font-size:20px}
+}
+@media(max-width:365px){
+  .fulfilment:has([data-point][hidden]),.fulfilment {grid-template-columns:1fr}
+  .settlement label {grid-column:1/-1}
+  .settlement [data-docs] {grid-row:4}
+}
